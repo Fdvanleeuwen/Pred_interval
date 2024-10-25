@@ -19,6 +19,8 @@ library(ggplot2)
 library(tidyr)
 library(parallel)
 library(foreach)
+library(pbapply)
+#source("functions_sim.R")
 ```
 
 In this document I am experimenting with the relating between imputing data and the prediction interval for a outcome variable in a linear regression model. In prediction tasks, we almost always develop a model with the intention of using it to predict values in a new population; we often don't have the outcomes available in the new population. Let's say now that we have developed a model and implement it in a setting with missing data. How can we then correctly account for the missingness.
@@ -185,13 +187,14 @@ And for the multivariate case:
 
 \begin{equation}
  \hat{y_0} \pm t_{\alpha/2, n-k-1} \sqrt{ \hat{\sigma}^2 * (1 + x^T_0(X^TX)^{-1}x_0)}
+ \label{eq:pi_mv}
 \end{equation}
 
 where $\hat{y}_0$ is the predicted value for an individual, $n$ is the sample size, $s = \sigma^2 = \frac{\sum (y_i - \hat{y})^2}{n-k-1}$ where $k$ is the number of predictors.
 
 ## Prediction interval example
 
-There will be uncertainty in the x values in the formula as well as the $\hat{y}$. That can be seen in the following figure showing the real vs the predicted values. 
+There will be uncertainty in the x values in the formula as well as the $\hat{y}$. That can be seen in the following figure showing the real vs the predicted values. We are now in the scenario that there are missings in the development dataset, this means that the coefficients of the regression model will vary chaning all predictions. 
 
 ```{r, echo = F, warning = F}
 imputed_preds %>% 
@@ -206,7 +209,11 @@ imputed_preds %>%
   labs(color = "Value", title = "New model for each dataset") +
   scale_y_continuous(breaks = 1:50) + 
   theme_bw()
+```
 
+If we are in the scenario with only missings in the model implementation phase then only the X values change for the people with missings; the coefficients stay the same. We thus see that the predictions stay the same for people with no missings. 
+
+```{r, echo = F}
 imputed_preds2 %>% 
   mutate(y_true = truth$y, 
          indicator = seq(1, length(truth$y))) %>% 
@@ -221,7 +228,8 @@ imputed_preds2 %>%
   theme_bw()
 ```
 
-If we zoom in on one row, and create prediction intervals for that row we see that these intervals do not lign up (which makes sense ofc.). 
+
+If we zoom in on one row, and create prediction intervals with Equation \ref{eq:pi_mv} for that row we see that these intervals do not line up (which makes sense ofc.). 
 
 ```{r, echo = F, warning=FALSE, message = F}
 crete_pred_int_2 = function(model, newdata){
@@ -248,9 +256,9 @@ mbased_finite_one %>%
   theme_bw()
 ```
 
-These five 95% prediction intervals are all valid, given that the imputed data is the real observed data. This is obiously not true, there is some uncertainty around the imputed values. The uncertainty is expressed in the different intervals that we see here.
+These five 95% prediction intervals are all valid, given that the imputed data is the real observed data. This is obviously not true, there is some uncertainty around the imputed values. The uncertainty is expressed in the different intervals that we see here.
 
-This means that if we know that the x values are imputed, non of these 5 predictions intervals are valid. We need a way to include the uncertianity around the x values in the prediction interval. 
+This means that if we know that the x values are imputed, non of these 5 predictions intervals are valid. We need a way to include the uncertainty around the x values in the prediction interval. 
 
 ## Pool the predictions
 
@@ -280,7 +288,15 @@ and where B is the estimates between imputation variance and is equal to:
  B =  \frac{1}{m =1} \sum_{i =1}^m (\hat{Q_i} - \bar{Q})^2
 \end{equation}
 
-if we now circle back to the formula for the prediction interval, then we can realte Rubins rules to the prediction interval:
+The total variance can then be defined as:
+
+\begin{equation}
+ T =  \bar{U} + B + \frac{B}{m}
+\end{equation}
+
+with m being the number of imputations. 
+
+If we now circle back to the formula for the prediction interval, then we can realte Rubins rules to the prediction interval:
 
 \begin{equation}
  \hat{y_0} \pm t_{\alpha/2, n-k-1} \sqrt{ \hat{\sigma}^2 * (1 + x^T_0(X^TX)^{-1}x_0)}
@@ -298,15 +314,21 @@ $\bar{U}$ is equal to (notation for the variance is bad):
  \bar{U} = \frac{1}{m} \sum_{i =1}^m  \sqrt{ \hat{\sigma_i}^2 * (1 + x^T_0(X^TX)^{-1}x_0)}
 \end{equation}
 
-and lastly b is equal to:
+and lastly B is equal to:
 
 \begin{equation}
  B =  \frac{1}{m =1} \sum_{i =1}^m (\hat{y_i} - \bar{Q})^2
 \end{equation}
 
-Let's implement this in R:
+The new prediction interval will then :
 
-```{r}
+\begin{equation}
+ \bar{Q} \pm t_{\alpha/2, n-k-1} * \bar{U} + B + \frac{B}{m}
+\end{equation}
+
+In words, we see that the middle of the prediction interval is just the mean of the predicted values. The width of the prediction interval depends now on the average within variance and between variance, if there is no within variance then $B = 0$ and we can collapse the formula back to the original prediction interval. 
+
+```{r, echo = F}
 # THANKS TO THOM for this function
 predfunc <- \(x, fit, alpha = 0.05) {
   tval <- qt(1 - alpha/2, fit$df.residual)
@@ -339,7 +361,7 @@ pool_pi <- \(est, var, fit){
 PI_pooled = mbased_finite_one %>% 
         complete("all") %>% 
   map(~.x %>% 
-        select(-y) %>% 
+        dplyr::select(-y) %>% 
         as.matrix %>% 
         predfunc(., m1) %>% 
           data.frame() %>% 
@@ -362,11 +384,9 @@ PI_pooled = mbased_finite_one %>%
   mutate(y_true = truth$y,
          indicator = seq(1, length(truth$y)))
   
-head(PI_pooled)
 ```
 
-
-Now we can compare the new interval to the previous ones:
+Let's see what happens if we utilize Rubin's rules to obtain pooled estimates:
 
 ```{r, echo = F, warning = F}
 # make new figure with the pooled prediction interval:
@@ -404,264 +424,135 @@ mbased_finite_one %>%
   mutate(width = ub - lb)
 ```
 
+The estimate is now the mean of the predictions. The variance around the difference between the estimate and the true value will be lower compared to a single imputation. The width of the prediction interval is a bit larger then the mean of the width of the seperate intervals, due to us taking the between predictions varience into account. 
 
 ## Simulation
 
-
 Now we can run a simulation study to look at the coverage, again thanks to Thom.
 
-In this setting a model is developed with a small sample size, n_train = 30. We then check the coverage of the PI on a new dataset generated under the same conditions but with n_test = 10000.
-
-```{r}
-set.seed(123)
-
-nsim <- 250
-cov1 <- covm <- numeric(nsim)
-
+```{r, echo = F}
 predfunc <- \(x, fit, alpha = 0.05) {
   tval <- qt(1 - alpha/2, fit$df.residual)
   summfit <- summary(fit)
   sigma <- summfit$sigma
-  xmat <- model.matrix(~x)
+  xmat <- model.matrix(~.,x)
   se <- sqrt(1 + rowSums((xmat %*% summfit$cov.unscaled) * xmat))
   xfit <- xmat %*% fit$coefficients
-  return(list(fit = cbind(xfit, xfit, xfit) + (tval * se * sigma) %x% t(c(0, -1, 1)),
-              var = se^2 * sigma^2))
+  return(cbind(fit = xfit, var = se^2 * sigma^2))
 }
 
-#m2 = lm(y~ ., truth)
-#summary(m2)
-
-# FORMULA PI: y_hat +- t * s * sqrt(1 + 1/n + (x - x_bar)^2 / sum(x_i -x_bar))
-
-# sigma = Residual standard error (sum((hat(y_i) - y_i)^2) / n - k - 1 ) ^0.5
-# se =  sqrt(1 + 1/n + (x - x_bar)^2 / sum(x_i -x_bar))
-
-# pooled$qbar = mean predicted value
-#t = qt(0.975, pooled$df)
-#lb =pooled$qbar -1 * t * sqrt(se^2 * sigma^2) 
-#ub =pooled$qbar + 1 * t * sqrt(se^2 * sigma^2) 
-
-N <- 30
-P <- 5
-V <- 0.5 + diag(0.5, P)
-
-cl <- parallel::makeCluster(parallel::detectCores() - 4)
-doParallel::registerDoParallel(cl)
-
-x <- foreach (i = 1:nsim, .combine = 'c') %dopar% {
-cat("\rIteration: ", i)
-
-Xtrain <- matrix(rnorm(N * P), N, P) %*% chol(V)
-b <- sqrt(0.5 / c(1,2,3,4,5) %*% V %*% c(1,2,3,4,5))
-ytrain <- Xtrain %*% (c(1,2,3,4,5)*c(b)) + rnorm(N, 0, sqrt(1-0.5))
-
-train <- data.frame(y = ytrain, Xtrain[,-5])
-fit <- lm(y ~ ., data = train) # fix this
-
-#preds <- predict(fit, interval = "pred", se = TRUE)
-
-#preds$fit |> head()
-
-#predfunc(Xtrain[,-5], fit)$fit |> head()
-#preds$fit |> head()
-
-
-Ntest <- 10000
-Xtest <- matrix(rnorm(Ntest * P), Ntest, P) %*% chol(V)
-ytest <- Xtest %*% (c(1,2,3,4,5)*c(b)) + rnorm(Ntest, 0, sqrt(1-0.5))
-
-
-#predint <- predfunc(Xtest[,-5], fit)
-#mean(ytest > predint$fit[,2] & ytest < predint$fit[,3])
-
-m <- 50
-Xamp <- mice::ampute(train, prop = 0.5)
-Ximp1 <- mice::mice(Xamp$amp, m = 1, method = "norm.predict", print = FALSE)
-Ximpm <- mice::mice(Xamp$amp, m = m, method = "norm", print = FALSE)
-
-fitimp1 <- with(Ximp1, lm(y ~ X1 + X2 + X3 + X4))$analyses
-fitimpm <- with(Ximpm, lm(y ~ X1 + X2 + X3 + X4))$analyses
-
-impvals1 <- purrr::map(fitimp1, \(x) {
-  predint <- predfunc(Xtest[,-5], x)
-  data.frame(
-    q = predint$fit[,1],
-    u = predint$var
-  )
-}) |>
-  unlist() |>
-  array(dim = c(Ntest, 2, m)) |>
-  apply(1, \(x) {
-    pooled <- mice::pool.scalar(x[1,], x[2,])
-    if (is.na(pooled$b)) {
-      pooled$t <- pooled$ubar
-      pooled$df <- fit$df.residual
-    }
-    pooled$qbar + c(-1, 1) * sqrt(pooled$t) * qt(0.975, pooled$df)
-  }) |>
-  t()
-
-impvals1m <- purrr::map(fitimpm, \(x) {
-  predint <- predfunc(Xtest[,-5], x)
-  data.frame(
-    q = predint$fit[,1],
-    u = predint$var
-  )
-}) |>
-  unlist() |>
-  array(dim = c(Ntest, 2, m)) |>
-  apply(1, \(x) {
-    pooled <- mice::pool.scalar(x[1,], x[2,])
-    if (is.na(pooled$b)) {
-      pooled$t <- pooled$ubar
-      pooled$df <- fit$df.residual
-    }
-    pooled$qbar + c(-1, 1) * sqrt(pooled$t) * qt(0.975, pooled$df)
-  }) |>
-  t()
-
-c(imp1 = mean(ytest > impvals1[,1] & ytest < impvals1[,2]),
-  impm = mean(ytest > impvals1m[,1] & ytest < impvals1m[,2]))
+pool_pi <- \(imp, Xtest) {
+  impdats <- mice::complete(imp, "all")
+  fits <- lapply(impdats, \(dat) lm(Y ~ ., data = dat))
+  preds <- lapply(fits, \(fit) predfunc(Xtest, fit))
+  
+  unlist(preds) |>
+    array(dim = c(nrow(Xtest), 2, length(impdats))) |>
+    apply(1, \(x) {
+      pooled <- mice::pool.scalar(Q = x[1,], U = x[2,])
+      if (is.na(pooled$b)) {
+        pooled$t <- pooled$ubar
+        pooled$df <- fits[[1]]$df.residual
+      }
+      pooled$qbar + c(0, -1, 1) * sqrt(pooled$t) * qt(0.975, pooled$df)
+    }) |>
+    t()
 }
 
-# Single imputation
-mean(x[2*0:(nsim-1)+1])
-#> [1] 0.8638355
-# Multiple imputation
-mean(x[2*1:nsim])
-#> [1] 0.9328245
+
+
+simdat <- function(Ntrain, Ntest, P, rho, R2) {
+  V <- rho + (1-rho) * diag(P)
+  b <- 1:P
+  
+  Xtrain <- matrix(rnorm(Ntrain * P), nrow = Ntrain) %*% chol(V)
+  Xtest <- matrix(rnorm(Ntest * P), nrow = Ntest) %*% chol(V)
+  Ytrain <- Xtrain %*% b * c(sqrt(R2 / b %*% V %*% b)) + rnorm(Ntrain, sd = sqrt(1-R2))
+  Ytest <- Xtest %*% b * c(sqrt(R2 / b %*% V %*% b)) + rnorm(Ntest, sd = sqrt(1-R2))
+  list(
+    train = data.frame(Y = Ytrain, X = Xtrain),
+    test = data.frame(Y = Ytest, X = Xtest)
+  )
+}
+
+sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
+                 propmis = 0.5, m = 10) {
+  dat <- simdat(Ntrain, Ntest, P, rho, R2)
+  amp <- mice::ampute(dat$train, prop = propmis)$amp
+  
+  imp1 <- mice::mice(amp, m = 1, method = "norm.predict", print = FALSE)
+  impm <- mice::mice(amp, m = m, method = "norm", print = FALSE)
+  
+  list(
+    true = dat$test$Y,
+    single_pi = pool_pi(imp1, dat$test[,-1,drop=FALSE]),
+    multiple_pi = pool_pi(impm, dat$test[,-1,drop=FALSE])
+  )
+}
+
 ```
 
-now with n_train = 100. 
+
+```{r, echo = FALSE}
+funcs <- ls()
+cl <- parallel::makeCluster(parallel::detectCores()-4)
+parallel::clusterExport(cl, varlist = funcs)
+
+out <- expand.grid(
+  sim = 1:200,
+  Ntrain = c(25, 50, 100, 200, 400),
+  R2 = c(0.1, 0.5),
+  propmis = c(0.15, 0.3, 0.6),
+  m = c(5, 10, 50)
+)
+
+out <- cbind(out, pbapply(out, 1, \(x) {
+  out <- sim(x["Ntrain"], R2 = x["R2"], propmis = x["propmis"], m = x["m"])
+  c(coverage_single = mean(out$single_pi[,2] <= out$true & out$true <= out$single_pi[,3]),
+    coverage_multiple = mean(out$multiple_pi[,2] <= out$true & out$true <= out$multiple_pi[,3]),
+    var_bias_single = var(out$single_pi[,1] - out$true),
+    var_bias_multiple  = var(out$multiple_pi[,1] - out$true)
+  )
+}, cl = cl, simplify = FALSE) |>
+  do.call(what = rbind))
+
+```
+
+In the following plot we compare the coverage of single versus multiple imputation:
 
 ```{r, echo = F}
-set.seed(123)
-
-nsim <- 250
-cov1 <- covm <- numeric(nsim)
-
-predfunc <- \(x, fit, alpha = 0.05) {
-  tval <- qt(1 - alpha/2, fit$df.residual)
-  summfit <- summary(fit)
-  sigma <- summfit$sigma
-  xmat <- model.matrix(~x)
-  se <- sqrt(1 + rowSums((xmat %*% summfit$cov.unscaled) * xmat))
-  xfit <- xmat %*% fit$coefficients
-  return(list(fit = cbind(xfit, xfit, xfit) + (tval * se * sigma) %x% t(c(0, -1, 1)),
-              var = se^2 * sigma^2))
-}
-
-#m2 = lm(y~ ., truth)
-#summary(m2)
-
-# FORMULA PI: y_hat +- t * s * sqrt(1 + 1/n + (x - x_bar)^2 / sum(x_i -x_bar))
-
-# sigma = Residual standard error (sum((hat(y_i) - y_i)^2) / n - k - 1 ) ^0.5
-# se =  sqrt(1 + 1/n + (x - x_bar)^2 / sum(x_i -x_bar))
-
-# pooled$qbar = mean predicted value
-#t = qt(0.975, pooled$df)
-#lb =pooled$qbar -1 * t * sqrt(se^2 * sigma^2) 
-#ub =pooled$qbar + 1 * t * sqrt(se^2 * sigma^2) 
-
-N <- 100
-P <- 5
-V <- 0.5 + diag(0.5, P)
-
-
-cl <- parallel::makeCluster(parallel::detectCores() - 4)
-doParallel::registerDoParallel(cl)
-
-x <- foreach (i = 1:nsim, .combine = 'c') %dopar% {
-cat("\rIteration: ", i)
-
-Xtrain <- matrix(rnorm(N * P), N, P) %*% chol(V)
-b <- sqrt(0.5 / c(1,2,3,4,5) %*% V %*% c(1,2,3,4,5))
-ytrain <- Xtrain %*% (c(1,2,3,4,5)*c(b)) + rnorm(N, 0, sqrt(1-0.5))
-
-train <- data.frame(y = ytrain, Xtrain[,-5])
-fit <- lm(y ~ ., data = train)
-
-#preds <- predict(fit, interval = "pred", se = TRUE)
-
-#preds$fit |> head()
-
-#predfunc(Xtrain[,-5], fit)$fit |> head()
-#preds$fit |> head()
-
-
-Ntest <- 10000
-Xtest <- matrix(rnorm(Ntest * P), Ntest, P) %*% chol(V)
-ytest <- Xtest %*% (c(1,2,3,4,5)*c(b)) + rnorm(Ntest, 0, sqrt(1-0.5))
-
-
-#predint <- predfunc(Xtest[,-5], fit)
-#mean(ytest > predint$fit[,2] & ytest < predint$fit[,3])
-
-m <- 5
-Xamp <- mice::ampute(train, prop = 0.5)
-Ximp1 <- mice::mice(Xamp$amp, m = 1, method = "norm.predict", print = FALSE)
-Ximpm <- mice::mice(Xamp$amp, m = m, method = "norm", print = FALSE)
-
-fitimp1 <- with(Ximp1, lm(y ~ X1 + X2 + X3 + X4))$analyses
-fitimpm <- with(Ximpm, lm(y ~ X1 + X2 + X3 + X4))$analyses
-
-impvals1 <- purrr::map(fitimp1, \(x) {
-  predint <- predfunc(Xtest[,-5], x)
-  data.frame(
-    q = predint$fit[,1],
-    u = predint$var
-  )
-}) |>
-  unlist() |>
-  array(dim = c(Ntest, 2, m)) |>
-  apply(1, \(x) {
-    pooled <- mice::pool.scalar(x[1,], x[2,])
-    if (is.na(pooled$b)) {
-      pooled$t <- pooled$ubar
-      pooled$df <- fit$df.residual
-    }
-    pooled$qbar + c(-1, 1) * sqrt(pooled$t) * qt(0.975, pooled$df)
-  }) |>
-  t()
-
-impvals1m <- purrr::map(fitimpm, \(x) {
-  predint <- predfunc(Xtest[,-5], x)
-  data.frame(
-    q = predint$fit[,1],
-    u = predint$var
-  )
-}) |>
-  unlist() |>
-  array(dim = c(Ntest, 2, m)) |>
-  apply(1, \(x) {
-    pooled <- mice::pool.scalar(x[1,], x[2,])
-    if (is.na(pooled$b)) {
-      pooled$t <- pooled$ubar
-      pooled$df <- fit$df.residual
-    }
-    pooled$qbar + c(-1, 1) * sqrt(pooled$t) * qt(0.975, pooled$df)
-  }) |>
-  t()
-
-c(imp1 = mean(ytest > impvals1[,1] & ytest < impvals1[,2]),
-  impm = mean(ytest > impvals1m[,1] & ytest < impvals1m[,2]))
-}
-
-# Single imputation
-mean(x[2*0:(nsim-1)+1])
-#> [1] 0.8638355
-# Multiple imputation
-mean(x[2*1:nsim])
-#> [1] 0.9328245
-```
-
-This reduction is bcs the sampleing varience is then very low. It is all a function of residual varience.
-
-```{r}
 # plot with number of ppl in the x axis and the coverage on the y axis. 
-
+out |>
+  group_by(Ntrain, R2, propmis, m) |>
+  summarize(across(c(coverage_single, coverage_multiple), mean)) |>
+  ungroup() %>%
+  filter(R2 == 0.1 & m == 10) %>% 
+  dplyr::select(Ntrain, propmis, coverage_single, coverage_multiple) %>% 
+  pivot_longer(cols = c("coverage_single", "coverage_multiple"), values_to = "coverage", names_to = "imputation") %>% 
+  ggplot(aes(x = Ntrain, y = coverage, color = imputation)) +
+  geom_point() +
+  geom_line() +
+  geom_hline(yintercept = 0.95, line_type = "dashed", color = "grey")+
+  labs(y = " Coverage", x = "N development set", color = "Imputation method", title = "Coverage vs N development by proportion missings") +
+  theme_bw() +
+  facet_wrap(~propmis)
 ```
 
+We see that the coverage of multiple imputation is always better then single imputation. As the same size in the development phase increases the coverage increases, and as the proportion missings increases the coverage decreases. 
+
+
+```{r, echo = F}
+out |>
+  group_by(Ntrain, propmis) |>
+  summarize(across(c(var_bias_single, var_bias_multiple), mean)) |>
+  ungroup() %>%
+  dplyr::select(Ntrain, propmis, var_bias_single, var_bias_multiple) %>% 
+  pivot_longer(cols = c("var_bias_single", "var_bias_multiple"), values_to = "var_bias", names_to = "imputation") %>% 
+  ggplot(aes(x = Ntrain, y = var_bias, color = imputation)) +
+  geom_point() +
+  geom_line() +
+  labs(y = " Var(y_hat - y)", x = "N development set", color = "Imputation method", title = "Varience in the error vs N development by proportion missings") +
+  theme_bw() +
+  facet_wrap(~propmis)
+```
 
