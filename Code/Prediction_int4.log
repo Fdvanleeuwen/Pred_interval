@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.26 (TeX Live 2024) (preloaded format=pdflatex 2024.10.25)  25 OCT 2024 16:46
+This is pdfTeX, Version 3.141592653-2.6-1.40.26 (TeX Live 2024) (preloaded format=pdflatex 2024.10.25)  4 NOV 2024 21:56
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -460,10 +460,6 @@ LaTeX Font Info:    Trying to load font information for TS1+lmr on input line 91
 (/Users/4243579/Library/TinyTeX/texmf-dist/tex/latex/lm/ts1lmr.fd
 File: ts1lmr.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
 )
-
-LaTeX Warning: No positions in optional float specifier.
-               Default added (so using `tbp') on input line 98.
-
 LaTeX Font Info:    External font `lmex10' loaded for size
 (Font)              <10> on input line 99.
 LaTeX Font Info:    External font `lmex10' loaded for size
@@ -471,85 +467,104 @@ LaTeX Font Info:    External font `lmex10' loaded for size
 LaTeX Font Info:    External font `lmex10' loaded for size
 (Font)              <5> on input line 99.
 
-LaTeX Warning: No positions in optional float specifier.
-               Default added (so using `tbp') on input line 123.
-
-
-LaTeX Warning: No positions in optional float specifier.
-               Default added (so using `tbp') on input line 137.
-
-
-LaTeX Warning: No positions in optional float specifier.
-               Default added (so using `tbp') on input line 151.
-
-
 
 [1
 
 {/Users/4243579/Library/TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-ec.enc}{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-ts1.enc}]
-<Prediction_int4_files/figure-latex/unnamed-chunk-2-1.pdf, id=19, 469.755pt x 325.215pt>
+<Prediction_int4_files/figure-latex/unnamed-chunk-2-1.pdf, id=20, 469.755pt x 325.215pt>
 File: Prediction_int4_files/figure-latex/unnamed-chunk-2-1.pdf Graphic file (type pdf)
 <use Prediction_int4_files/figure-latex/unnamed-chunk-2-1.pdf>
-Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-2-1.pdf  used on input line 178.
+Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-2-1.pdf  used on input line 172.
 (pdftex.def)             Requested size: 469.75386pt x 325.2142pt.
 
 
-[2]
-<Prediction_int4_files/figure-latex/unnamed-chunk-3-1.pdf, id=28, 469.755pt x 325.215pt>
+[2 <./Prediction_int4_files/figure-latex/unnamed-chunk-2-1.pdf>]
+<Prediction_int4_files/figure-latex/unnamed-chunk-3-1.pdf, id=38, 469.755pt x 325.215pt>
 File: Prediction_int4_files/figure-latex/unnamed-chunk-3-1.pdf Graphic file (type pdf)
 <use Prediction_int4_files/figure-latex/unnamed-chunk-3-1.pdf>
-Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-3-1.pdf  used on input line 212.
+Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-3-1.pdf  used on input line 206.
 (pdftex.def)             Requested size: 469.75386pt x 325.2142pt.
-
-
-[3{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-rm.enc}{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-mathit.enc}{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-mathsy.enc}{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-mathex.enc} <./Prediction_int4_files/figure-latex/unnamed-chunk-2-1.pdf>]
-<Prediction_int4_files/figure-latex/unnamed-chunk-4-1.pdf, id=57, 469.755pt x 325.215pt>
+<Prediction_int4_files/figure-latex/unnamed-chunk-4-1.pdf, id=39, 469.755pt x 325.215pt>
 File: Prediction_int4_files/figure-latex/unnamed-chunk-4-1.pdf Graphic file (type pdf)
 <use Prediction_int4_files/figure-latex/unnamed-chunk-4-1.pdf>
-Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-4-1.pdf  used on input line 219.
+Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-4-1.pdf  used on input line 213.
 (pdftex.def)             Requested size: 469.75386pt x 325.2142pt.
 
 
-[4 <./Prediction_int4_files/figure-latex/unnamed-chunk-3-1.pdf>]
-<Prediction_int4_files/figure-latex/unnamed-chunk-5-1.pdf, id=68, 469.755pt x 325.215pt>
+[3{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-rm.enc}{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-mathit.enc}{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-mathsy.enc}{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-mathex.enc} <./Prediction_int4_files/figure-latex/unnamed-chunk-3-1.pdf>]
+<Prediction_int4_files/figure-latex/unnamed-chunk-5-1.pdf, id=64, 469.755pt x 325.215pt>
 File: Prediction_int4_files/figure-latex/unnamed-chunk-5-1.pdf Graphic file (type pdf)
 <use Prediction_int4_files/figure-latex/unnamed-chunk-5-1.pdf>
-Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-5-1.pdf  used on input line 225.
+Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-5-1.pdf  used on input line 219.
 (pdftex.def)             Requested size: 469.75386pt x 325.2142pt.
 
 
-[5 <./Prediction_int4_files/figure-latex/unnamed-chunk-4-1.pdf>]
+[4 <./Prediction_int4_files/figure-latex/unnamed-chunk-4-1.pdf>]
 
-[6 <./Prediction_int4_files/figure-latex/unnamed-chunk-5-1.pdf>]
-LaTeX Font Info:    Trying to load font information for T1+lmtt on input line 317.
+[5 <./Prediction_int4_files/figure-latex/unnamed-chunk-5-1.pdf>]
+LaTeX Font Info:    Trying to load font information for T1+lmtt on input line 311.
 (/Users/4243579/Library/TinyTeX/texmf-dist/tex/latex/lm/t1lmtt.fd
 File: t1lmtt.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
 )
-<Prediction_int4_files/figure-latex/unnamed-chunk-7-1.pdf, id=92, 469.755pt x 325.215pt>
+<Prediction_int4_files/figure-latex/unnamed-chunk-7-1.pdf, id=88, 469.755pt x 325.215pt>
 File: Prediction_int4_files/figure-latex/unnamed-chunk-7-1.pdf Graphic file (type pdf)
 <use Prediction_int4_files/figure-latex/unnamed-chunk-7-1.pdf>
-Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-7-1.pdf  used on input line 321.
+Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-7-1.pdf  used on input line 315.
 (pdftex.def)             Requested size: 469.75386pt x 325.2142pt.
 
 
-[7]
+[6]
 
-[8 <./Prediction_int4_files/figure-latex/unnamed-chunk-7-1.pdf>]
-<Prediction_int4_files/figure-latex/unnamed-chunk-10-1.pdf, id=117, 469.755pt x 325.215pt>
+[7 <./Prediction_int4_files/figure-latex/unnamed-chunk-7-1.pdf>]
+<Prediction_int4_files/figure-latex/unnamed-chunk-10-1.pdf, id=115, 469.755pt x 325.215pt>
 File: Prediction_int4_files/figure-latex/unnamed-chunk-10-1.pdf Graphic file (type pdf)
 <use Prediction_int4_files/figure-latex/unnamed-chunk-10-1.pdf>
-Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-10-1.pdf  used on input line 364.
+Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-10-1.pdf  used on input line 357.
 (pdftex.def)             Requested size: 469.75386pt x 325.2142pt.
-<Prediction_int4_files/figure-latex/unnamed-chunk-11-1.pdf, id=118, 469.755pt x 325.215pt>
+<Prediction_int4_files/figure-latex/unnamed-chunk-11-1.pdf, id=116, 469.755pt x 325.215pt>
 File: Prediction_int4_files/figure-latex/unnamed-chunk-11-1.pdf Graphic file (type pdf)
 <use Prediction_int4_files/figure-latex/unnamed-chunk-11-1.pdf>
-Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-11-1.pdf  used on input line 376.
+Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-11-1.pdf  used on input line 369.
 (pdftex.def)             Requested size: 469.75386pt x 325.2142pt.
 
 
-[9 <./Prediction_int4_files/figure-latex/unnamed-chunk-10-1.pdf>]
+[8 <./Prediction_int4_files/figure-latex/unnamed-chunk-10-1.pdf>]
+<Prediction_int4_files/figure-latex/unnamed-chunk-12-1.pdf, id=126, 469.755pt x 325.215pt>
+File: Prediction_int4_files/figure-latex/unnamed-chunk-12-1.pdf Graphic file (type pdf)
+<use Prediction_int4_files/figure-latex/unnamed-chunk-12-1.pdf>
+Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-12-1.pdf  used on input line 376.
+(pdftex.def)             Requested size: 469.75386pt x 325.2142pt.
 
-[10 <./Prediction_int4_files/figure-latex/unnamed-chunk-11-1.pdf>] (./Prediction_int4.aux)
+
+[9 <./Prediction_int4_files/figure-latex/unnamed-chunk-11-1.pdf>]
+<Prediction_int4_files/figure-latex/unnamed-chunk-14-1.pdf, id=136, 469.755pt x 325.215pt>
+File: Prediction_int4_files/figure-latex/unnamed-chunk-14-1.pdf Graphic file (type pdf)
+<use Prediction_int4_files/figure-latex/unnamed-chunk-14-1.pdf>
+Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-14-1.pdf  used on input line 390.
+(pdftex.def)             Requested size: 469.75386pt x 325.2142pt.
+
+
+[10 <./Prediction_int4_files/figure-latex/unnamed-chunk-12-1.pdf>]
+<Prediction_int4_files/figure-latex/unnamed-chunk-15-1.pdf, id=149, 469.755pt x 325.215pt>
+File: Prediction_int4_files/figure-latex/unnamed-chunk-15-1.pdf Graphic file (type pdf)
+<use Prediction_int4_files/figure-latex/unnamed-chunk-15-1.pdf>
+Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-15-1.pdf  used on input line 402.
+(pdftex.def)             Requested size: 469.75386pt x 325.2142pt.
+
+
+[11 <./Prediction_int4_files/figure-latex/unnamed-chunk-14-1.pdf>]
+<Prediction_int4_files/figure-latex/unnamed-chunk-16-1.pdf, id=159, 469.755pt x 325.215pt>
+File: Prediction_int4_files/figure-latex/unnamed-chunk-16-1.pdf Graphic file (type pdf)
+<use Prediction_int4_files/figure-latex/unnamed-chunk-16-1.pdf>
+Package pdftex.def Info: Prediction_int4_files/figure-latex/unnamed-chunk-16-1.pdf  used on input line 409.
+(pdftex.def)             Requested size: 469.75386pt x 325.2142pt.
+
+
+[12 <./Prediction_int4_files/figure-latex/unnamed-chunk-15-1.pdf>]
+
+[13 <./Prediction_int4_files/figure-latex/unnamed-chunk-16-1.pdf>]
+
+[14] (./Prediction_int4.aux)
  ***********
 LaTeX2e <2024-06-01> patch level 2
 L3 programming layer <2024-10-09>
@@ -559,18 +574,18 @@ LaTeX Warning: There were multiply-defined labels.
 
  ) 
 Here is how much of TeX's memory you used:
- 13153 strings out of 475537
- 209686 string characters out of 5776540
- 641953 words of memory out of 5000000
- 35497 multiletter control sequences out of 15000+600000
- 608009 words of font info for 115 fonts, out of 8000000 for 9000
+ 13195 strings out of 475537
+ 211801 string characters out of 5776540
+ 645134 words of memory out of 5000000
+ 35531 multiletter control sequences out of 15000+600000
+ 607926 words of font info for 114 fonts, out of 8000000 for 9000
  14 hyphenation exceptions out of 8191
- 89i,9n,93p,1012b,624s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 89i,9n,93p,1012b,628s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmbx10.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmbx12.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmex10.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmmi10.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmmi5.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmmi7.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmr10.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmr12.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmr17.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmr5.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmr7.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmsy10.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmsy7.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmtt10.pfb>
-Output written on Prediction_int4.pdf (10 pages, 313575 bytes).
+Output written on Prediction_int4.pdf (14 pages, 348066 bytes).
 PDF statistics:
- 237 PDF objects out of 1000 (max. 8388607)
- 179 compressed objects within 2 object streams
- 39 named destinations out of 1000 (max. 500000)
- 28756 words of extra memory for PDF output out of 29859 (max. 10000000)
+ 296 PDF objects out of 1000 (max. 8388607)
+ 225 compressed objects within 3 object streams
+ 49 named destinations out of 1000 (max. 500000)
+ 28800 words of extra memory for PDF output out of 29859 (max. 10000000)
 

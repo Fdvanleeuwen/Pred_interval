@@ -27,15 +27,17 @@ In this document I am experimenting with the relating between imputing data and 
 
 There are three scenarios of missing data:
 
+```{=tex}
 \begin{itemize}
   \item Missing in X
   \item Missing in Y
   \item Missing in X and Y
 \end{itemize}
-
+```
 And there are multiple settings of where the missingnes.
 
-\begin{table}[]
+```{=tex}
+\begin{table}[!htbp]
 \begin{tabular}{l|ll|}
 \cline{2-3}
  & \multicolumn{2}{l|}{\textbf{Model implementation}} \\ \hline
@@ -46,20 +48,19 @@ And there are multiple settings of where the missingnes.
 \caption{Scenarios missing data in prediction tasks}
 \label{tab:my-table}
 \end{table}
+```
+They way we fill in this table depends on the type of missingness, and how we deal with the missingness. Here we assume that the missingness is either MCAR or MAR. We then show what happens under three types of dealing with missingness:
 
-They way we fill in this table depends on the type of missingness, and how we deal with the missingness. Here we assume that the missingness is either MCAR or MAR. We then show what happends under three types of dealing with missingness:
-
+```{=tex}
 \begin{itemize}
-  \item Listwise deletion
+  \item Listwise deletion (this one is not a real option for the implementation phase)
   \item Single imputation
   \item Multiple imputation
 \end{itemize}
+```
 
-
-
-List wise deletion table:
-
-\begin{table}[]
+```{=tex}
+\begin{table}[!htbp]
 \begin{tabular}{l|ll|}
 \cline{2-3}
  & \multicolumn{2}{l|}{\textbf{Model implementation}} \\ \hline
@@ -67,14 +68,13 @@ List wise deletion table:
 \multicolumn{1}{|l|}{Full Data} & \multicolumn{1}{l|}{No problems} & Not a prediction for each patient \\ \hline
 \multicolumn{1}{|l|}{Missing data} & \multicolumn{1}{l|}{Model is not based on entire pop} & Many More problems \\ \hline
 \end{tabular}
-\caption{Scenarios missing data in prediction tasks}
+\caption{Scenarios missing data in prediction tasks for List wise deletion}
 \label{tab:my-table}
 \end{table}
+```
 
-
-Single imputation:
-
-\begin{table}[]
+```{=tex}
+\begin{table}[!htbp]
 \begin{tabular}{l|ll|}
 \cline{2-3}
  & \multicolumn{2}{l|}{\textbf{Model implementation}} \\ \hline
@@ -82,13 +82,13 @@ Single imputation:
 \multicolumn{1}{|l|}{Full Data} & \multicolumn{1}{l|}{No problems} & Problem with uncertainty in Y \\ \hline
 \multicolumn{1}{|l|}{Missing data} & \multicolumn{1}{l|}{No problems (?)} & More problems (?) \\ \hline
 \end{tabular}
-\caption{Scenarios missing data in prediction tasks}
+\caption{Scenarios missing data in prediction tasks for Single imputation}
 \label{tab:my-table}
 \end{table}
+```
 
-Multiple imputation:
-
-\begin{table}[]
+```{=tex}
+\begin{table}[!htbp]
 \begin{tabular}{l|ll|}
 \cline{2-3}
  & \multicolumn{2}{l|}{\textbf{Model implementation}} \\ \hline
@@ -96,17 +96,18 @@ Multiple imputation:
 \multicolumn{1}{|l|}{Full Data} & \multicolumn{1}{l|}{No problems} & No problem \\ \hline
 \multicolumn{1}{|l|}{Missing data} & \multicolumn{1}{l|}{No problem (?)} & More problems? \\ \hline
 \end{tabular}
-\caption{Scenarios missing data in prediction tasks}
+\caption{Scenarios missing data in prediction tasks for multiple imputation}
 \label{tab:my-table}
 \end{table}
+```
 
 ## Generate data/missingness
 
-If we impute a dataset and use that dataset for prediction, we assume that the values of x have no uncertainty, even tough we know that they do. 
+If we impute a dataset and use that dataset for prediction, we assume that the values of x have no uncertainty, even tough we know that they do.
 
 In this example we generate some X values for a MVN distribution. These X values are then used to create Y. The sample size is set to 50 to make visualization easy. The R2 is set to 0.5.
 
-We then induce missinness in the X values. The missingness mechanism is MAR, type RIGHT. The proportion of missing data is set to 0.5. The pattern can be seen below: 
+We then induce missinness in the X values. The missingness mechanism is MAR, type RIGHT. The proportion of missing data is set to 0.5. The pattern can be seen below:
 
 ```{r, echo = F, warning=FALSE, message = F}
 # setup problem
@@ -179,22 +180,24 @@ imputed_preds2 = mbased_finite_one %>%
 
 We could then create a prediction interval for a single prediction, we see that the the intervals vary:
 
+```{=tex}
 \begin{equation}
  \hat{y_0} \pm t_{\alpha/2, n-2} s \sqrt{(1 + \frac{1}{n} \frac{(x_0 - \bar{x})^2}{\sum (x_i - \bar{x})^2}}
 \end{equation}
-
+```
 And for the multivariate case:
 
+```{=tex}
 \begin{equation}
  \hat{y_0} \pm t_{\alpha/2, n-k-1} \sqrt{ \hat{\sigma}^2 * (1 + x^T_0(X^TX)^{-1}x_0)}
  \label{eq:pi_mv}
 \end{equation}
-
+```
 where $\hat{y}_0$ is the predicted value for an individual, $n$ is the sample size, $s = \sigma^2 = \frac{\sum (y_i - \hat{y})^2}{n-k-1}$ where $k$ is the number of predictors.
 
 ## Prediction interval example
 
-There will be uncertainty in the x values in the formula as well as the $\hat{y}$. That can be seen in the following figure showing the real vs the predicted values. We are now in the scenario that there are missings in the development dataset, this means that the coefficients of the regression model will vary chaning all predictions. 
+There will be uncertainty in the x values in the formula as well as the $\hat{y}$. That can be seen in the following figure showing the real vs the predicted values. We are now in the scenario that there are missings in the development dataset, this means that the coefficients of the regression model will vary chaning all predictions.
 
 ```{r, echo = F, warning = F}
 imputed_preds %>% 
@@ -211,7 +214,7 @@ imputed_preds %>%
   theme_bw()
 ```
 
-If we are in the scenario with only missings in the model implementation phase then only the X values change for the people with missings; the coefficients stay the same. We thus see that the predictions stay the same for people with no missings. 
+If we are in the scenario with only missings in the model implementation phase then only the X values change for the people with missings; the coefficients stay the same. We thus see that the predictions stay the same for people with no missings.
 
 ```{r, echo = F}
 imputed_preds2 %>% 
@@ -228,8 +231,7 @@ imputed_preds2 %>%
   theme_bw()
 ```
 
-
-If we zoom in on one row, and create prediction intervals with Equation \ref{eq:pi_mv} for that row we see that these intervals do not line up (which makes sense ofc.). 
+If we zoom in on one row, and create prediction intervals with Equation \ref{eq:pi_mv} for that row we see that these intervals do not line up (which makes sense ofc.).
 
 ```{r, echo = F, warning=FALSE, message = F}
 crete_pred_int_2 = function(model, newdata){
@@ -258,77 +260,88 @@ mbased_finite_one %>%
 
 These five 95% prediction intervals are all valid, given that the imputed data is the real observed data. This is obviously not true, there is some uncertainty around the imputed values. The uncertainty is expressed in the different intervals that we see here.
 
-This means that if we know that the x values are imputed, non of these 5 predictions intervals are valid. We need a way to include the uncertainty around the x values in the prediction interval. 
+This means that if we know that the x values are imputed, non of these 5 predictions intervals are valid. We need a way to include the uncertainty around the x values in the prediction interval.
 
 ## Pool the predictions
 
 We can pool the predictions using Rubins rules. We start with the parameter of interest Q, $\hat{y}$ in our case, where we take the mean of the observed values over the different imputations:
 
+```{=tex}
 \begin{equation}
  \bar{Q} = \frac{1}{m} \sum_{i =1}^m (\hat{Q_i})
 \end{equation}
-
+```
 where m is the number of imputations.
 
 The total variance across the imputations can be defined as:
 
+```{=tex}
 \begin{equation}
  T = \bar{U} + (1 + \frac{1}{m}) * b
 \end{equation}
-
+```
 where $\bar{U}$ is the estimates within imputation variance and is equal to:
 
+```{=tex}
 \begin{equation}
  \bar{U} =  \frac{1}{m} \sum_{i =1}^m U_i 
 \end{equation}
-
+```
 and where B is the estimates between imputation variance and is equal to:
 
+```{=tex}
 \begin{equation}
  B =  \frac{1}{m =1} \sum_{i =1}^m (\hat{Q_i} - \bar{Q})^2
 \end{equation}
-
+```
 The total variance can then be defined as:
 
+```{=tex}
 \begin{equation}
  T =  \bar{U} + B + \frac{B}{m}
 \end{equation}
-
-with m being the number of imputations. 
+```
+with m being the number of imputations.
 
 If we now circle back to the formula for the prediction interval, then we can realte Rubins rules to the prediction interval:
 
+```{=tex}
 \begin{equation}
  \hat{y_0} \pm t_{\alpha/2, n-k-1} \sqrt{ \hat{\sigma}^2 * (1 + x^T_0(X^TX)^{-1}x_0)}
 \end{equation}
-
+```
 In our case Q is equal to the predicted values $\hat{y}$:
 
+```{=tex}
 \begin{equation}
  \bar{Q} = \frac{1}{m} \sum_{i =1}^m (\hat{y_i})
 \end{equation}
-
+```
 $\bar{U}$ is equal to (notation for the variance is bad):
 
+```{=tex}
 \begin{equation}
  \bar{U} = \frac{1}{m} \sum_{i =1}^m  \sqrt{ \hat{\sigma_i}^2 * (1 + x^T_0(X^TX)^{-1}x_0)}
 \end{equation}
-
+```
 and lastly B is equal to:
 
+```{=tex}
 \begin{equation}
  B =  \frac{1}{m =1} \sum_{i =1}^m (\hat{y_i} - \bar{Q})^2
 \end{equation}
-
+```
 The new prediction interval will then :
 
+```{=tex}
 \begin{equation}
  \bar{Q} \pm t_{\alpha/2, n-k-1} * \bar{U} + B + \frac{B}{m}
 \end{equation}
+```
 
-In words, we see that the middle of the prediction interval is just the mean of the predicted values. The width of the prediction interval depends now on the average within variance and between variance, if there is no within variance then $B = 0$ and we can collapse the formula back to the original prediction interval. 
+In words, we see that the middle of the prediction interval is just the mean of the predicted values. The width of the prediction interval depends now on the average within variance and between variance, if there is no within variance then $B = 0$ and we can collapse the formula back to the original prediction interval.
 
-```{r, echo = F}
+```{r, echo = F, warning = F}
 # THANKS TO THOM for this function
 predfunc <- \(x, fit, alpha = 0.05) {
   tval <- qt(1 - alpha/2, fit$df.residual)
@@ -424,7 +437,7 @@ mbased_finite_one %>%
   mutate(width = ub - lb)
 ```
 
-The estimate is now the mean of the predictions. The variance around the difference between the estimate and the true value will be lower compared to a single imputation. The width of the prediction interval is a bit larger then the mean of the width of the seperate intervals, due to us taking the between predictions varience into account. 
+The estimate is now the mean of the predictions. The variance around the difference between the estimate and the true value will be lower compared to a single imputation. The width of the prediction interval is a bit larger then the mean of the width of the seperate intervals, due to us taking the between predictions varience into account.
 
 ## Simulation
 
@@ -441,10 +454,20 @@ predfunc <- \(x, fit, alpha = 0.05) {
   return(cbind(fit = xfit, var = se^2 * sigma^2))
 }
 
-pool_pi <- \(imp, Xtest) {
-  impdats <- mice::complete(imp, "all")
-  fits <- lapply(impdats, \(dat) lm(Y ~ ., data = dat))
-  preds <- lapply(fits, \(fit) predfunc(Xtest, fit))
+pool_pi <- \(imp, Xtest, pop = NULL) {
+  
+  if (is.null(pop)){
+    impdats <- mice::complete(imp, "all")
+    fits <- lapply(impdats, \(dat) lm(Y ~ ., data = dat))
+    preds <- lapply(fits, \(fit) predfunc(Xtest, fit))
+    df = fits[[1]]$df.residual
+  }
+  else{
+    fit = lm(Y ~ ., data = pop)
+    impdats <- mice::complete(imp, "all")
+    preds <- lapply(impdats, \(dat) predfunc(dat, fit))
+    df = fit$df.residual
+  }
   
   unlist(preds) |>
     array(dim = c(nrow(Xtest), 2, length(impdats))) |>
@@ -452,54 +475,86 @@ pool_pi <- \(imp, Xtest) {
       pooled <- mice::pool.scalar(Q = x[1,], U = x[2,])
       if (is.na(pooled$b)) {
         pooled$t <- pooled$ubar
-        pooled$df <- fits[[1]]$df.residual
+        pooled$df <- df
       }
       pooled$qbar + c(0, -1, 1) * sqrt(pooled$t) * qt(0.975, pooled$df)
     }) |>
     t()
 }
 
-
-
-simdat <- function(Ntrain, Ntest, P, rho, R2) {
+simdat <- function(Ntrain, Ntest, P, rho, R2, Npop = 1000000) {
+  
+  # generate covarience matrix and beta coefficients
   V <- rho + (1-rho) * diag(P)
   b <- 1:P
   
+  # generate random noise, add the covariance structure 
   Xtrain <- matrix(rnorm(Ntrain * P), nrow = Ntrain) %*% chol(V)
   Xtest <- matrix(rnorm(Ntest * P), nrow = Ntest) %*% chol(V)
+  Xpop <- matrix(rnorm(Npop * P), nrow = Npop) %*% chol(V)
+  
+  # generate the data, based on the R2 value
   Ytrain <- Xtrain %*% b * c(sqrt(R2 / b %*% V %*% b)) + rnorm(Ntrain, sd = sqrt(1-R2))
   Ytest <- Xtest %*% b * c(sqrt(R2 / b %*% V %*% b)) + rnorm(Ntest, sd = sqrt(1-R2))
+  Ypop <- Xpop %*% b * c(sqrt(R2 / b %*% V %*% b)) + rnorm(Npop, sd = sqrt(1-R2))
+  
   list(
     train = data.frame(Y = Ytrain, X = Xtrain),
-    test = data.frame(Y = Ytest, X = Xtest)
+    test = data.frame(Y = Ytest, X = Xtest),
+    pop = data.frame(Y = Ypop, X = Xpop)
   )
 }
 
 sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
-                 propmis = 0.5, m = 10) {
-  dat <- simdat(Ntrain, Ntest, P, rho, R2)
-  amp <- mice::ampute(dat$train, prop = propmis)$amp
+                 propmis = 0.5, m = 10, pop = FALSE) {
   
+  # generate data
+  dat <- simdat(Ntrain, Ntest, P, rho, R2)
+  
+  # remove Y in case of pop
+  if (pop == TRUE){
+    train = dat$train[,-1]
+    amp <- mice::ampute(train, prop = propmis)$amp
+  }
+  else{
+    # add missingness
+    amp <- mice::ampute(dat$train, prop = propmis)$amp 
+  }
+  
+  # impute the missing data, once and multiple times
   imp1 <- mice::mice(amp, m = 1, method = "norm.predict", print = FALSE)
   impm <- mice::mice(amp, m = m, method = "norm", print = FALSE)
   
-  list(
-    true = dat$test$Y,
-    single_pi = pool_pi(imp1, dat$test[,-1,drop=FALSE]),
+  # create the prediction interval 
+  if (pop == FALSE){
+    single_pi = pool_pi(imp1, dat$test[,-1,drop=FALSE])
     multiple_pi = pool_pi(impm, dat$test[,-1,drop=FALSE])
+    true = dat$test$Y
+  }
+  else{
+    single_pi = pool_pi(imp1, train, pop = dat$pop)
+    multiple_pi = pool_pi(impm, train, pop = dat$pop)
+    true = dat$train$Y
+  }
+  
+  list(
+    true = true,
+    single_pi = single_pi,
+    multiple_pi = multiple_pi
   )
 }
-
 ```
 
 
-```{r, echo = FALSE}
+### Scenario only missing data in development
+
+```{r, echo = FALSE, warning=FALSE}
 funcs <- ls()
 cl <- parallel::makeCluster(parallel::detectCores()-4)
 parallel::clusterExport(cl, varlist = funcs)
 
 out <- expand.grid(
-  sim = 1:200,
+  sim = 1:100,
   Ntrain = c(25, 50, 100, 200, 400),
   R2 = c(0.1, 0.5),
   propmis = c(0.15, 0.3, 0.6),
@@ -510,6 +565,8 @@ out <- cbind(out, pbapply(out, 1, \(x) {
   out <- sim(x["Ntrain"], R2 = x["R2"], propmis = x["propmis"], m = x["m"])
   c(coverage_single = mean(out$single_pi[,2] <= out$true & out$true <= out$single_pi[,3]),
     coverage_multiple = mean(out$multiple_pi[,2] <= out$true & out$true <= out$multiple_pi[,3]),
+    mse_single = mean((out$single_pi[,1] - out$true)^2),
+    mse_multiple = mean((out$multiple_pi[,1] - out$true)^2),
     var_bias_single = var(out$single_pi[,1] - out$true),
     var_bias_multiple  = var(out$multiple_pi[,1] - out$true)
   )
@@ -520,14 +577,14 @@ out <- cbind(out, pbapply(out, 1, \(x) {
 
 In the following plot we compare the coverage of single versus multiple imputation:
 
-```{r, echo = F}
+```{r, echo = F, warning = F}
 # plot with number of ppl in the x axis and the coverage on the y axis. 
 out |>
   group_by(Ntrain, R2, propmis, m) |>
   summarize(across(c(coverage_single, coverage_multiple), mean)) |>
   ungroup() %>%
-  filter(R2 == 0.1 & m == 10) %>% 
-  dplyr::select(Ntrain, propmis, coverage_single, coverage_multiple) %>% 
+  filter(m == 10) %>% 
+  dplyr::select(Ntrain, propmis, R2, coverage_single, coverage_multiple) %>% 
   pivot_longer(cols = c("coverage_single", "coverage_multiple"), values_to = "coverage", names_to = "imputation") %>% 
   ggplot(aes(x = Ntrain, y = coverage, color = imputation)) +
   geom_point() +
@@ -535,13 +592,27 @@ out |>
   geom_hline(yintercept = 0.95, line_type = "dashed", color = "grey")+
   labs(y = " Coverage", x = "N development set", color = "Imputation method", title = "Coverage vs N development by proportion missings") +
   theme_bw() +
+  facet_wrap(~R2+ propmis)
+```
+
+We see that the coverage of multiple imputation is always better then single imputation. As the same size in the development phase increases the coverage increases, and as the proportion missings increases the coverage decreases.
+
+```{r, echo = F, warning = F}
+out |>
+  group_by(Ntrain, propmis) |>
+  summarize(across(c(mse_single, mse_multiple), mean)) |>
+  ungroup() %>%
+  dplyr::select(Ntrain, propmis, mse_single, mse_multiple) %>% 
+  pivot_longer(cols = c("mse_single", "mse_multiple"), values_to = "mse", names_to = "imputation") %>% 
+  ggplot(aes(x = Ntrain, y = mse, color = imputation)) +
+  geom_point() +
+  geom_line() +
+  labs(y = "mse", x = "N development set", color = "Imputation method", title = "mse vs N development by proportion missings") +
+  theme_bw() +
   facet_wrap(~propmis)
 ```
 
-We see that the coverage of multiple imputation is always better then single imputation. As the same size in the development phase increases the coverage increases, and as the proportion missings increases the coverage decreases. 
-
-
-```{r, echo = F}
+```{r, echo = F, warning = F}
 out |>
   group_by(Ntrain, propmis) |>
   summarize(across(c(var_bias_single, var_bias_multiple), mean)) |>
@@ -556,3 +627,89 @@ out |>
   facet_wrap(~propmis)
 ```
 
+### Scenario only missing data in deployment
+
+```{r, echo = FALSE, warning=FALSE}
+out2 <- expand.grid(
+  sim = 1:100,
+  Ntrain = c(25, 50, 100, 200, 400),
+  R2 = c(0.1, 0.5),
+  propmis = c(0.15, 0.3, 0.6),
+  m = c(5, 10, 50)
+)
+
+out2 <- cbind(out2, pbapply(out2, 1, \(x) {
+  out2 <- sim(x["Ntrain"], R2 = x["R2"], propmis = x["propmis"], m = x["m"], pop = TRUE)
+  c(coverage_single = mean(out2$single_pi[,2] <= out2$true & out2$true <= out2$single_pi[,3]),
+    coverage_multiple = mean(out2$multiple_pi[,2] <= out2$true & out2$true <= out2$multiple_pi[,3]),
+    mse_single = mean((out2$single_pi[,1] - out2$true)^2),
+    mse_multiple = mean((out2$multiple_pi[,1] - out2$true)^2),
+    var_bias_single = var(out2$single_pi[,1] - out2$true),
+    var_bias_multiple  = var(out2$multiple_pi[,1] - out2$true)
+  )
+}, cl = cl, simplify = FALSE) |>
+  do.call(what = rbind))
+```
+
+In the following plot we compare the coverage of single versus multiple imputation:
+
+```{r, echo = F, warning = F}
+# plot with number of ppl in the x axis and the coverage on the y axis. 
+out2 |>
+  group_by(Ntrain, R2, propmis, m) |>
+  summarize(across(c(coverage_single, coverage_multiple), mean)) |>
+  ungroup() %>%
+  filter(m == 10) %>% 
+  dplyr::select(Ntrain, propmis,R2, coverage_single, coverage_multiple) %>% 
+  pivot_longer(cols = c("coverage_single", "coverage_multiple"), values_to = "coverage", names_to = "imputation") %>% 
+  ggplot(aes(x = Ntrain, y = coverage, color = imputation)) +
+  geom_point() +
+  geom_line() +
+  geom_hline(yintercept = 0.95, line_type = "dashed", color = "grey")+
+  labs(y = " Coverage", x = "N development set", color = "Imputation method", title = "Coverage vs N development by proportion missings") +
+  theme_bw() +
+  facet_wrap(~R2+ propmis)
+
+```
+
+We see that the coverage of multiple imputation is always better then single imputation. As the same size in the development phase increases the coverage increases, and as the proportion missings increases the coverage decreases.
+
+```{r, echo = F, warning = F}
+out2 |>
+  group_by(Ntrain, propmis) |>
+  summarize(across(c(mse_single, mse_multiple), mean)) |>
+  ungroup() %>%
+  dplyr::select(Ntrain, propmis, mse_single, mse_multiple) %>% 
+  pivot_longer(cols = c("mse_single", "mse_multiple"), values_to = "mse", names_to = "imputation") %>% 
+  ggplot(aes(x = Ntrain, y = mse, color = imputation)) +
+  geom_point() +
+  geom_line() +
+  labs(y = "mse", x = "N development set", color = "Imputation method", title = "mse vs N development by proportion missings") +
+  theme_bw() +
+  facet_wrap(~propmis)
+```
+
+
+```{r, echo = F, warning = F}
+out2 |>
+  group_by(Ntrain, propmis) |>
+  summarize(across(c(var_bias_single, var_bias_multiple), mean)) |>
+  ungroup() %>%
+  dplyr::select(Ntrain, propmis, var_bias_single, var_bias_multiple) %>% 
+  pivot_longer(cols = c("var_bias_single", "var_bias_multiple"), values_to = "var_bias", names_to = "imputation") %>% 
+  ggplot(aes(x = Ntrain, y = var_bias, color = imputation)) +
+  geom_point() +
+  geom_line() +
+  labs(y = " Var(y_hat - y)", x = "N development set", color = "Imputation method", title = "Varience in the error vs N development by proportion missings") +
+  theme_bw() +
+  facet_wrap(~propmis)
+```
+
+\newpage
+
+## TO DO
+
+\begin{itemize}
+\item Play around with the imputation functions.
+\item Train model op dev set, pas toe op test set (ignore param mice). 
+\end{itemize}
