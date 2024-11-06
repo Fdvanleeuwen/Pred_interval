@@ -548,6 +548,21 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
 
 ### Scenario only missing data in development
 
+
+```{=tex}
+\begin{table}[!htbp]
+\begin{tabular}{l|ll|}
+\cline{2-3}
+ & \multicolumn{2}{l|}{\textbf{Model implementation}} \\ \hline
+\multicolumn{1}{|l|}{\textbf{Model Development}} & \multicolumn{1}{l|}{\textbf{Full data}} & \textbf{Missing data} \\ \hline
+\multicolumn{1}{|l|}{Full Data} & \multicolumn{1}{l|}{X} & X\\ \hline
+\multicolumn{1}{|l|}{Missing data} & \multicolumn{1}{l|}{{\color[HTML]{FE0000} X}} & X \\ \hline
+\end{tabular}
+\caption{Scenarios missing data in prediction tasks}
+\label{tab:my-table}
+\end{table}
+```
+
 ```{r, echo = FALSE, warning=FALSE}
 funcs <- ls()
 cl <- parallel::makeCluster(parallel::detectCores()-4)
@@ -629,6 +644,20 @@ out |>
 
 ### Scenario only missing data in deployment
 
+```{=tex}
+\begin{table}[!htbp]
+\begin{tabular}{l|ll|}
+\cline{2-3}
+ & \multicolumn{2}{l|}{\textbf{Model implementation}} \\ \hline
+\multicolumn{1}{|l|}{\textbf{Model Development}} & \multicolumn{1}{l|}{\textbf{Full data}} & \textbf{Missing data} \\ \hline
+\multicolumn{1}{|l|}{Full Data} & \multicolumn{1}{l|}{X} & {\color[HTML]{FE0000} X}\\ \hline
+\multicolumn{1}{|l|}{Missing data} & \multicolumn{1}{l|}{X} & X \\ \hline
+\end{tabular}
+\caption{Scenarios missing data in prediction tasks}
+\label{tab:my-table}
+\end{table}
+```
+
 ```{r, echo = FALSE, warning=FALSE}
 out2 <- expand.grid(
   sim = 1:100,
@@ -666,7 +695,7 @@ out2 |>
   geom_point() +
   geom_line() +
   geom_hline(yintercept = 0.95, line_type = "dashed", color = "grey")+
-  labs(y = " Coverage", x = "N development set", color = "Imputation method", title = "Coverage vs N development by proportion missings") +
+  labs(y = " Coverage", x = "N deployment set", color = "Imputation method", title = "Coverage vs N development by proportion missings") +
   theme_bw() +
   facet_wrap(~R2+ propmis)
 
@@ -684,7 +713,7 @@ out2 |>
   ggplot(aes(x = Ntrain, y = mse, color = imputation)) +
   geom_point() +
   geom_line() +
-  labs(y = "mse", x = "N development set", color = "Imputation method", title = "mse vs N development by proportion missings") +
+  labs(y = "mse", x = "N deployment set", color = "Imputation method", title = "mse vs N development by proportion missings") +
   theme_bw() +
   facet_wrap(~propmis)
 ```
@@ -700,7 +729,7 @@ out2 |>
   ggplot(aes(x = Ntrain, y = var_bias, color = imputation)) +
   geom_point() +
   geom_line() +
-  labs(y = " Var(y_hat - y)", x = "N development set", color = "Imputation method", title = "Varience in the error vs N development by proportion missings") +
+  labs(y = " Var(y_hat - y)", x = "N deployment set", color = "Imputation method", title = "Varience in the error vs N development by proportion missings") +
   theme_bw() +
   facet_wrap(~propmis)
 ```
@@ -710,6 +739,6 @@ out2 |>
 ## TO DO
 
 \begin{itemize}
-\item Play around with the imputation functions.
+\item Play around with the imputation functions. norm (or norm.nob) for single imputation should have more varience.
 \item Train model op dev set, pas toe op test set (ignore param mice). 
 \end{itemize}
