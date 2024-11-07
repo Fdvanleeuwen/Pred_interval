@@ -23,7 +23,7 @@ library(pbapply)
 #source("functions_sim.R")
 ```
 
-In this document I am experimenting with the relating between imputing data and the prediction interval for a outcome variable in a linear regression model. In prediction tasks, we almost always develop a model with the intention of using it to predict values in a new population; we often don't have the outcomes available in the new population. Let's say now that we have developed a model and implement it in a setting with missing data. How can we then correctly account for the missingness.
+In this document we are experimenting with the relating between imputing data and the prediction interval for a outcome variable in a linear regression model. In prediction tasks, we almost always develop a model with the intention of using it to predict values in a new population; we often don't have the outcomes available in the new population. Let's say now that we have developed a model and implement it in a setting with missing data. How can we then correctly account for the missingness.
 
 There are three scenarios of missing data:
 
@@ -328,7 +328,7 @@ and lastly B is equal to:
 
 ```{=tex}
 \begin{equation}
- B =  \frac{1}{m =1} \sum_{i =1}^m (\hat{y_i} - \bar{Q})^2
+ B =  \frac{1}{m} \sum_{i =1}^m (\hat{y_i} - \bar{Q})^2
 \end{equation}
 ```
 The new prediction interval will then :
@@ -511,7 +511,7 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
   # generate data
   dat <- simdat(Ntrain, Ntest, P, rho, R2)
   
-  # remove Y in case of pop
+  # remove Y in case of pop, we do MAR
   if (pop == TRUE){
     train = dat$train[,-1]
     amp <- mice::ampute(train, prop = propmis)$amp
@@ -545,9 +545,21 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
 }
 ```
 
+```{r}
+rho = 0.5
+P = 10
+Ntrain = 1000
+propmis = 0.5
+
+V <- rho + (1-rho) * diag(P)
+b <- 1:P
+Xtrain <- matrix(rnorm(Ntrain * P), nrow = Ntrain) %*% chol(V)
+amp <- mice::ampute(Xtrain, prop = propmis, type = "RIGHT")$amp
+ggmice::plot_pattern(amp)
+```
+
 
 ### Scenario only missing data in development
-
 
 ```{=tex}
 \begin{table}[!htbp]
