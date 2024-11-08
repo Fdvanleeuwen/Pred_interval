@@ -23,7 +23,37 @@ library(pbapply)
 #source("functions_sim.R")
 ```
 
-In this document we are experimenting with the relating between imputing data and the prediction interval for a outcome variable in a linear regression model. In prediction tasks, we almost always develop a model with the intention of using it to predict values in a new population; we often don't have the outcomes available in the new population. Let's say now that we have developed a model and implement it in a setting with missing data. How can we then correctly account for the missingness.
+## Intoduction
+
+In this document we are experimenting with the relating between imputing data and the prediction interval for a outcome variable in a linear regression model. In prediction tasks, we almost always develop a model with the intention of using it to predict values in a new population; we often don't have the outcomes available in the new population. How can we then correctly account for the missingness. 
+
+To be more concrete, we have data $D$ consisting of a set of pairs with pairs of predictors and outcomes $(X, y)$. Let's say that $D$ has some missings, so we have $D_{incomplete}$. Incomplete data cannot be directly used in most prediction models; we could just drop the rows with missings, but that would lead to less power and maybe only a part of the population we are interested in. A better option would be to fill the missings with educated guesses, we can use an imputation model to do so:
+
+\begin{equation}
+D_{imputed} = IMP(D_{incomplete})
+\end{equation}
+
+where IMP is some procedure to fill in the missings. The $D_{imputed}$ can then be used to create or use a prediction model. For a regression model the coefficients are conditional on the data:
+
+\begin{equation}
+ {\hat {\boldsymbol {\beta }}}=(\mathbf {X} ^{\mathsf {T}}\mathbf {X} )^{-1}\mathbf {X} ^{\mathsf {T}}\mathbf {y}
+ \label{OLS}
+\end{equation}
+
+We can use these coefficients then to make a prediction for a new value:
+
+\begin{equation}
+ {\hat {\boldsymbol {y }}}= {\hat {\boldsymbol {\beta_0 }}} + {\hat {\boldsymbol {\beta }}} * X 
+ \label{pred}
+\end{equation}
+
+You can image that change in $D_{imputed}$ thus leads to a change in $(X, y)$. This impacts the predictions in two ways, firstly the ${\hat {\boldsymbol {\beta }}}$ will be different (Equation \ref{OLS}). Secondly the product of the coefficients with the parameters will be different (Equation \ref{pred}). 
+
+So now we know that the procedure to impute the missing values is related to the prediction value, but why does this matter? Well, if we perform multiple imputation then we often add some random noise to the imputation to include the uncertainty that we have around the imputed values. This results in different imputed data sets ($D_{imputed}^1 \neq D_{imputed}^2$), and thus different predictions. If we are only interested in the predicted values, then this should not be a big problem since all estimates are unbiased. When we are interested in the uncertainty around the estimates, this is a problem. By using only one imputed dataset we cannot observe the between predictions variance eventough it will contribute to the uncertainty that we have around the predicted values. 
+
+In this paper we show how missing data is a problem for predictions models, when the uncertinaity around the predicted values are of intrests. 
+
+## Background information
 
 There are three scenarios of missing data:
 
