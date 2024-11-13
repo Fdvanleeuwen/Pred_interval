@@ -20,11 +20,11 @@ library(tidyr)
 library(parallel)
 library(foreach)
 library(pbapply)
+library(DiagrammeR)
 #source("functions_sim.R")
 ```
 
 ## Intoduction
-
 In this document we are experimenting with the relating between imputing data and the prediction interval for a outcome variable in a linear regression model. In prediction tasks, we almost always develop a model with the intention of using it to predict values in a new population; we often don't have the outcomes available in the new population. How can we then correctly account for the missingness. 
 
 To be more concrete, we have data $D$ consisting of a set of pairs with pairs of predictors and outcomes $(X, y)$. Let's say that $D$ has some missings, so we have $D_{incomplete}$. Incomplete data cannot be directly used in most prediction models; we could just drop the rows with missings, but that would lead to less power and maybe only a part of the population we are interested in. A better option would be to fill the missings with educated guesses, we can use an imputation model to do so:
@@ -48,6 +48,27 @@ We can use these coefficients then to make a prediction for a new value:
 \end{equation}
 
 You can image that change in $D_{imputed}$ thus leads to a change in $(X, y)$. This impacts the predictions in two ways, firstly the ${\hat {\boldsymbol {\beta }}}$ will be different (Equation \ref{OLS}). Secondly the product of the coefficients with the parameters will be different (Equation \ref{pred}). 
+
+```{r, echo = F}
+DiagrammeR::grViz("digraph {
+
+graph [layout = dot, rankdir = LR]
+
+# define the global styles of the nodes. We can override these in box if we wish
+node [shape = rectangle, style = filled, fillcolor = Linen]
+
+data1 [label = 'Incomplete dataset', shape = folder, fillcolor = Beige]
+data2 [label = 'Imputation model', shape = folder, fillcolor = Beige]
+imp [label =  'Imputated \n Data']
+statistical [label = 'Statistical \n Analysis']
+coefs [label= 'Model (coefficients)']
+results2 [label= 'Predictions', shape = ellipse]
+
+# edge definitions with the node IDs
+{data1 data2}  -> imp -> statistical -> coefs
+{coefs, imp} -> results2
+}")
+```
 
 So now we know that the procedure to impute the missing values is related to the prediction value, but why does this matter? Well, if we perform multiple imputation then we often add some random noise to the imputation to include the uncertainty that we have around the imputed values. This results in different imputed data sets ($D_{imputed}^1 \neq D_{imputed}^2$), and thus different predictions. If we are only interested in the predicted values, then this should not be a big problem since all estimates are unbiased. When we are interested in the uncertainty around the estimates, this is a problem. By using only one imputed dataset we cannot observe the between predictions variance eventough it will contribute to the uncertainty that we have around the predicted values. 
 
@@ -371,6 +392,9 @@ The new prediction interval will then :
 
 In words, we see that the middle of the prediction interval is just the mean of the predicted values. The width of the prediction interval depends now on the average within variance and between variance, if there is no within variance then $B = 0$ and we can collapse the formula back to the original prediction interval.
 
+\textbf{Look at id sigma}
+\textbf{extreme scenario voor missende data}
+
 ```{r, echo = F, warning = F}
 # THANKS TO THOM for this function
 predfunc <- \(x, fit, alpha = 0.05) {
@@ -541,14 +565,18 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
   # generate data
   dat <- simdat(Ntrain, Ntest, P, rho, R2)
   
+  # generate a pattern for missing ness
+  M1<-matrix(rnorm(P*P),nrow=P)
+  M1 = ifelse(M1 > 0, 1, 0)
+  
   # remove Y in case of pop, we do MAR
   if (pop == TRUE){
     train = dat$train[,-1]
-    amp <- mice::ampute(train, prop = propmis)$amp
+    amp <- mice::ampute(train, prop = propmis, patterns = M1)$amp
   }
   else{
     # add missingness
-    amp <- mice::ampute(dat$train, prop = propmis)$amp 
+    amp <- mice::ampute(dat$train, prop = propmis, patterns = M1)$amp 
   }
   
   # impute the missing data, once and multiple times
@@ -584,7 +612,12 @@ propmis = 0.5
 V <- rho + (1-rho) * diag(P)
 b <- 1:P
 Xtrain <- matrix(rnorm(Ntrain * P), nrow = Ntrain) %*% chol(V)
-amp <- mice::ampute(Xtrain, prop = propmis, type = "RIGHT")$amp
+# missing matrix
+sed.seed(123)
+M1<-matrix(rnorm(P*P),nrow=P)
+M1 = ifelse(M1 > 0, 1, 0)
+M1
+amp <- mice::ampute(Xtrain, prop = propmis, patterns = M1, type = "RIGHT")$amp
 ggmice::plot_pattern(amp)
 ```
 
@@ -611,7 +644,7 @@ cl <- parallel::makeCluster(parallel::detectCores()-4)
 parallel::clusterExport(cl, varlist = funcs)
 
 out <- expand.grid(
-  sim = 1:100,
+  sim = 1:50,
   Ntrain = c(25, 50, 100, 200, 400),
   R2 = c(0.1, 0.5),
   propmis = c(0.15, 0.3, 0.6),
@@ -631,6 +664,11 @@ out <- cbind(out, pbapply(out, 1, \(x) {
   do.call(what = rbind))
 
 ```
+
+```{r}
+sim(100, R2 = x["R2"], propmis = x["propmis"], m = x["m"])
+```
+
 
 In the following plot we compare the coverage of single versus multiple imputation:
 
