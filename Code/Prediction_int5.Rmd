@@ -3,6 +3,8 @@ title: "Prediction_int_mice"
 output: pdf_document
 author: "Florian van Leeuwen & Thom Volker"
 date: "2024-10-02"
+bibliography: pred_int.bib
+always_allow_html: true
 ---
 
 # Is single imputation a problem for uncertianity quantification?
@@ -21,60 +23,15 @@ library(parallel)
 library(foreach)
 library(pbapply)
 library(DiagrammeR)
+library(DiagrammeRsvg)
+library(rsvg)
+library(patchwork)
 #source("functions_sim.R")
 ```
 
-## Intoduction
-In this document we are experimenting with the relating between imputing data and the prediction interval for a outcome variable in a linear regression model. In prediction tasks, we almost always develop a model with the intention of using it to predict values in a new population; we often don't have the outcomes available in the new population. How can we then correctly account for the missingness. 
+In this notebook  we show how missing data is a problem for predictions models, when the uncertinaity around the predicted values are of interests.
 
-To be more concrete, we have data $D$ consisting of a set of pairs with pairs of predictors and outcomes $(X, y)$. Let's say that $D$ has some missings, so we have $D_{incomplete}$. Incomplete data cannot be directly used in most prediction models; we could just drop the rows with missings, but that would lead to less power and maybe only a part of the population we are interested in. A better option would be to fill the missings with educated guesses, we can use an imputation model to do so:
-
-\begin{equation}
-D_{imputed} = IMP(D_{incomplete})
-\end{equation}
-
-where IMP is some procedure to fill in the missings. The $D_{imputed}$ can then be used to create or use a prediction model. For a regression model the coefficients are conditional on the data:
-
-\begin{equation}
- {\hat {\boldsymbol {\beta }}}=(\mathbf {X} ^{\mathsf {T}}\mathbf {X} )^{-1}\mathbf {X} ^{\mathsf {T}}\mathbf {y}
- \label{OLS}
-\end{equation}
-
-We can use these coefficients then to make a prediction for a new value:
-
-\begin{equation}
- {\hat {\boldsymbol {y }}}= {\hat {\boldsymbol {\beta_0 }}} + {\hat {\boldsymbol {\beta }}} * X 
- \label{pred}
-\end{equation}
-
-You can image that change in $D_{imputed}$ thus leads to a change in $(X, y)$. This impacts the predictions in two ways, firstly the ${\hat {\boldsymbol {\beta }}}$ will be different (Equation \ref{OLS}). Secondly the product of the coefficients with the parameters will be different (Equation \ref{pred}). 
-
-```{r, echo = F}
-DiagrammeR::grViz("digraph {
-
-graph [layout = dot, rankdir = LR]
-
-# define the global styles of the nodes. We can override these in box if we wish
-node [shape = rectangle, style = filled, fillcolor = Linen]
-
-data1 [label = 'Incomplete dataset', shape = folder, fillcolor = Beige]
-data2 [label = 'Imputation model', shape = folder, fillcolor = Beige]
-imp [label =  'Imputated \n Data']
-statistical [label = 'Statistical \n Analysis']
-coefs [label= 'Model (coefficients)']
-results2 [label= 'Predictions', shape = ellipse, fillcolor = Grey]
-
-# edge definitions with the node IDs
-{data1 data2}  -> imp -> statistical -> coefs
-{coefs, imp} -> results2
-}")
-```
-
-So now we know that the procedure to impute the missing values is related to the prediction value, but why does this matter? Well, if we perform multiple imputation then we often add some random noise to the imputation to include the uncertainty that we have around the imputed values. This results in different imputed data sets ($D_{imputed}^1 \neq D_{imputed}^2$), and thus different predictions. If we are only interested in the predicted values, then this should not be a big problem since all estimates are unbiased. When we are interested in the uncertainty around the estimates, this is a problem. By using only one imputed dataset we cannot observe the between predictions variance eventough it will contribute to the uncertainty that we have around the predicted values. 
-
-In this paper we show how missing data is a problem for predictions models, when the uncertinaity around the predicted values are of intrests. 
-
-## Background information
+### Missing data scenarios
 
 There are three scenarios of missing data:
 
@@ -85,6 +42,7 @@ There are three scenarios of missing data:
   \item Missing in X and Y
 \end{itemize}
 ```
+
 And there are multiple settings of where the missingnes.
 
 ```{=tex}
@@ -100,59 +58,9 @@ And there are multiple settings of where the missingnes.
 \label{tab:my-table}
 \end{table}
 ```
-They way we fill in this table depends on the type of missingness, and how we deal with the missingness. Here we assume that the missingness is either MCAR or MAR. We then show what happens under three types of dealing with missingness:
+They way we fill in this table depends on the type of missingness, and how we deal with the missingness. Here we assume that the missingness is either MCAR or MAR. 
 
-```{=tex}
-\begin{itemize}
-  \item Listwise deletion (this one is not a real option for the implementation phase)
-  \item Single imputation
-  \item Multiple imputation
-\end{itemize}
-```
-
-```{=tex}
-\begin{table}[!htbp]
-\begin{tabular}{l|ll|}
-\cline{2-3}
- & \multicolumn{2}{l|}{\textbf{Model implementation}} \\ \hline
-\multicolumn{1}{|l|}{\textbf{Model Development}} & \multicolumn{1}{l|}{\textbf{Full data}} & \textbf{Missing data} \\ \hline
-\multicolumn{1}{|l|}{Full Data} & \multicolumn{1}{l|}{No problems} & Not a prediction for each patient \\ \hline
-\multicolumn{1}{|l|}{Missing data} & \multicolumn{1}{l|}{Model is not based on entire pop} & Many More problems \\ \hline
-\end{tabular}
-\caption{Scenarios missing data in prediction tasks for List wise deletion}
-\label{tab:my-table}
-\end{table}
-```
-
-```{=tex}
-\begin{table}[!htbp]
-\begin{tabular}{l|ll|}
-\cline{2-3}
- & \multicolumn{2}{l|}{\textbf{Model implementation}} \\ \hline
-\multicolumn{1}{|l|}{\textbf{Model Development}} & \multicolumn{1}{l|}{\textbf{Full data}} & \textbf{Missing data} \\ \hline
-\multicolumn{1}{|l|}{Full Data} & \multicolumn{1}{l|}{No problems} & Problem with uncertainty in Y \\ \hline
-\multicolumn{1}{|l|}{Missing data} & \multicolumn{1}{l|}{No problems (?)} & More problems (?) \\ \hline
-\end{tabular}
-\caption{Scenarios missing data in prediction tasks for Single imputation}
-\label{tab:my-table}
-\end{table}
-```
-
-```{=tex}
-\begin{table}[!htbp]
-\begin{tabular}{l|ll|}
-\cline{2-3}
- & \multicolumn{2}{l|}{\textbf{Model implementation}} \\ \hline
-\multicolumn{1}{|l|}{\textbf{Model Development}} & \multicolumn{1}{l|}{\textbf{Full data}} & \textbf{Missing data} \\ \hline
-\multicolumn{1}{|l|}{Full Data} & \multicolumn{1}{l|}{No problems} & No problem \\ \hline
-\multicolumn{1}{|l|}{Missing data} & \multicolumn{1}{l|}{No problem (?)} & More problems? \\ \hline
-\end{tabular}
-\caption{Scenarios missing data in prediction tasks for multiple imputation}
-\label{tab:my-table}
-\end{table}
-```
-
-## Generate data/missingness
+### Example case
 
 If we impute a dataset and use that dataset for prediction, we assume that the values of x have no uncertainty, even tough we know that they do.
 
@@ -227,31 +135,12 @@ imputed_preds2 = mbased_finite_one %>%
 
 ```
 
-## Prediction interval theory
+There will be uncertainty in the x values in the formula as well as the $\hat{y}$. That can be seen in the following figure (left) showing the real vs the predicted values. We are now in the scenario that there are missings in the development dataset, this means that the coefficients of the regression model will vary chaning all predictions.
 
-We could then create a prediction interval for a single prediction, we see that the the intervals vary:
-
-```{=tex}
-\begin{equation}
- \hat{y_0} \pm t_{\alpha/2, n-2} s \sqrt{(1 + \frac{1}{n} \frac{(x_0 - \bar{x})^2}{\sum (x_i - \bar{x})^2}}
-\end{equation}
-```
-And for the multivariate case:
-
-```{=tex}
-\begin{equation}
- \hat{y_0} \pm t_{\alpha/2, n-k-1} \sqrt{ \hat{\sigma}^2 * (1 + x^T_0(X^TX)^{-1}x_0)}
- \label{eq:pi_mv}
-\end{equation}
-```
-where $\hat{y}_0$ is the predicted value for an individual, $n$ is the sample size, $s = \sigma^2 = \frac{\sum (y_i - \hat{y})^2}{n-k-1}$ where $k$ is the number of predictors.
-
-## Prediction interval example
-
-There will be uncertainty in the x values in the formula as well as the $\hat{y}$. That can be seen in the following figure showing the real vs the predicted values. We are now in the scenario that there are missings in the development dataset, this means that the coefficients of the regression model will vary chaning all predictions.
+If we are in the scenario (right) with only missings in the model implementation phase then only the X values change for the people with missings; the coefficients stay the same. We thus see that the predictions stay the same for people with no missings.
 
 ```{r, echo = F, warning = F}
-imputed_preds %>% 
+p1 = imputed_preds %>% 
   mutate(y_true = truth$y, 
          indicator = seq(1, length(truth$y))) %>% 
   pivot_longer(cols = starts_with("y_pred"),
@@ -263,12 +152,8 @@ imputed_preds %>%
   labs(color = "Value", title = "New model for each dataset") +
   scale_y_continuous(breaks = 1:50) + 
   theme_bw()
-```
 
-If we are in the scenario with only missings in the model implementation phase then only the X values change for the people with missings; the coefficients stay the same. We thus see that the predictions stay the same for people with no missings.
-
-```{r, echo = F}
-imputed_preds2 %>% 
+p2 = imputed_preds2 %>% 
   mutate(y_true = truth$y, 
          indicator = seq(1, length(truth$y))) %>% 
   pivot_longer(cols = starts_with("y_pred"),
@@ -280,6 +165,10 @@ imputed_preds2 %>%
   labs(color = "Value", title = "One model based on truth") +
   scale_y_continuous(breaks = 1:50) + 
   theme_bw()
+
+p1 + p2 +plot_layout(guides='collect')
+
+#ggsave("Figures/prediction_example.png")
 ```
 
 If we zoom in on one row, and create prediction intervals with Equation \ref{eq:pi_mv} for that row we see that these intervals do not line up (which makes sense ofc.).
@@ -307,54 +196,18 @@ mbased_finite_one %>%
   geom_point(aes(x = y_hat, y = imp_dataset, color = "Pred using imp")) +
   labs(color = "Value") +
   theme_bw()
+
+ggsave("Figures/prediction_one.png")
 ```
 
 These five 95% prediction intervals are all valid, given that the imputed data is the real observed data. This is obviously not true, there is some uncertainty around the imputed values. The uncertainty is expressed in the different intervals that we see here.
 
-This means that if we know that the x values are imputed, non of these 5 predictions intervals are valid. We need a way to include the uncertainty around the x values in the prediction interval.
+This means that if we know that the x values are imputed, non of these 5 predictions intervals are valid. We need a way to include the uncertainty around the x values in the prediction interval. Before we do that we will dive into how exacly the prediction interval is derived. 
 
-## Pool the predictions
 
-We can pool the predictions using Rubins rules. We start with the parameter of interest Q, $\hat{y}$ in our case, where we take the mean of the observed values over the different imputations:
+## Pooling the predictions/intervals
 
-```{=tex}
-\begin{equation}
- \bar{Q} = \frac{1}{m} \sum_{i =1}^m (\hat{Q_i})
-\end{equation}
-```
-where m is the number of imputations.
-
-The total variance across the imputations can be defined as:
-
-```{=tex}
-\begin{equation}
- T = \bar{U} + (1 + \frac{1}{m}) * b
-\end{equation}
-```
-where $\bar{U}$ is the estimates within imputation variance and is equal to:
-
-```{=tex}
-\begin{equation}
- \bar{U} =  \frac{1}{m} \sum_{i =1}^m U_i 
-\end{equation}
-```
-and where B is the estimates between imputation variance and is equal to:
-
-```{=tex}
-\begin{equation}
- B =  \frac{1}{m =1} \sum_{i =1}^m (\hat{Q_i} - \bar{Q})^2
-\end{equation}
-```
-The total variance can then be defined as:
-
-```{=tex}
-\begin{equation}
- T =  \bar{U} + B + \frac{B}{m}
-\end{equation}
-```
-with m being the number of imputations.
-
-If we now circle back to the formula for the prediction interval, then we can realte Rubins rules to the prediction interval:
+Using the formula for the prediction interval we can realte Rubins rules to the prediction interval:
 
 ```{=tex}
 \begin{equation}
@@ -392,8 +245,7 @@ The new prediction interval will then :
 
 In words, we see that the middle of the prediction interval is just the mean of the predicted values. The width of the prediction interval depends now on the average within variance and between variance, if there is no within variance then $B = 0$ and we can collapse the formula back to the original prediction interval.
 
-\textbf{Look at id sigma}
-\textbf{extreme scenario voor missende data}
+### Continuation of the example
 
 ```{r, echo = F, warning = F}
 # THANKS TO THOM for this function
@@ -493,6 +345,9 @@ mbased_finite_one %>%
 
 The estimate is now the mean of the predictions. The variance around the difference between the estimate and the true value will be lower compared to a single imputation. The width of the prediction interval is a bit larger then the mean of the width of the seperate intervals, due to us taking the between predictions varience into account.
 
+
+## Simultation study
+
 ## Simulation
 
 Now we can run a simulation study to look at the coverage, again thanks to Thom.
@@ -566,7 +421,7 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
   dat <- simdat(Ntrain, Ntest, P, rho, R2)
   
   # generate a pattern for missingness
-  if (pattern == TRUE){
+  if (pattern == TRUE & pop == FALSE){
     M_miss<-matrix(rbinom(((P+1)*(P+1)), 1, prob = 0.5),nrow=P+1)
     M_miss = matrix(c(0,1,1,0,1,0,
                       1,0,0,1,1,1,
@@ -577,9 +432,23 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
                       nrow = 6, 
                       ncol = 6, 
                       byrow = TRUE)
+    } 
+  if(pattern == TRUE & pop == TRUE){
+    M_miss<-matrix(rbinom(((P)*(P)), 1, prob = 0.5),nrow=P)
+    M_miss = matrix(c(0,1,1,0,1,
+                      1,0,0,1,1,
+                      0,1,0,1,0,
+                      0,0,1,0,1,
+                      0,0,0,0,1),
+                      nrow = 5, 
+                      ncol = 5, 
+                      byrow = TRUE)
     
   }
-  else{
+  if(pattern == FALSE & pop == TRUE){
+    M_miss = mice::ampute.default.patterns(P)
+  }
+  if(pattern == FALSE & pop == FALSE){
     M_miss = mice::ampute.default.patterns(P+1)
   }
 
@@ -615,49 +484,6 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
 }
 ```
 
-```{r}
-# generate data
-P = 5 
-dat <- simdat(100, 100, P, 0.5, 0.5)
-pattern = TRUE
-  
-# generate a pattern for missing ness
-if (pattern == TRUE){
-    M_miss<-matrix(rnorm((P+1)*(P+1)),nrow=P+1)
-    M_miss = ifelse(M_miss > 0, 1, 0) 
-} else{
-  M_miss = ampute.default.patterns(P+1)
-}
-
-amp <- mice::ampute(dat$train, prop = 0.5, type = "RIGHT")$amp 
-amp2 <- mice::ampute(dat$train, prop = 0.5,patterns = M_miss, type = "RIGHT")$amp 
-  
-
-for (i in 1:range(10)){
-  print(matrix(rbinom(((P+1)*(P+1)), 1, prob = 0.5),nrow=P+1))
-}
-```
-
-```{r, echo = F}
-rho = 0.5
-P = 10
-Ntrain = 50
-propmis = 0.5
-
-V <- rho + (1-rho) * diag(P)
-b <- 1:P
-Xtrain <- matrix(rnorm(Ntrain * P), nrow = Ntrain) %*% chol(V)
-
-# missing matrix
-M1<-matrix(rnorm(P*P),nrow=P)
-M1 = ifelse(M1 > 0, 1, 0)
-amp <- mice::ampute(Xtrain, prop = propmis, patterns = M1, type = "RIGHT")$amp
-ggmice::plot_pattern(amp)
-
-# why does this not work?
-```
-
-
 ### Scenario only missing data in development
 
 ```{=tex}
@@ -667,7 +493,7 @@ ggmice::plot_pattern(amp)
  & \multicolumn{2}{l|}{\textbf{Model implementation}} \\ \hline
 \multicolumn{1}{|l|}{\textbf{Model Development}} & \multicolumn{1}{l|}{\textbf{Full data}} & \textbf{Missing data} \\ \hline
 \multicolumn{1}{|l|}{Full Data} & \multicolumn{1}{l|}{X} & X\\ \hline
-\multicolumn{1}{|l|}{Missing data} & \multicolumn{1}{l|}{{\color[HTML]{FE0000} X}} & X \\ \hline
+\multicolumn{1}{|l|}{Missing data} & \multicolumn{1}{l|}{\textcolor{red}{X}} & X \\ \hline
 \end{tabular}
 \caption{Scenarios missing data in prediction tasks}
 \label{tab:my-table}
@@ -680,7 +506,7 @@ cl <- parallel::makeCluster(parallel::detectCores()-4)
 parallel::clusterExport(cl, varlist = funcs)
 
 out <- expand.grid(
-  sim = 1:50,
+  sim = 1:1,
   Ntrain = c(25, 50, 100, 200, 400),
   R2 = c(0.1, 0.5),
   propmis = c(0.15, 0.3, 0.6),
@@ -700,7 +526,6 @@ out <- cbind(out, pbapply(out, 1, \(x) {
   do.call(what = rbind))
 
 ```
-
 
 In the following plot we compare the coverage of single versus multiple imputation:
 
@@ -762,7 +587,7 @@ out |>
 \cline{2-3}
  & \multicolumn{2}{l|}{\textbf{Model implementation}} \\ \hline
 \multicolumn{1}{|l|}{\textbf{Model Development}} & \multicolumn{1}{l|}{\textbf{Full data}} & \textbf{Missing data} \\ \hline
-\multicolumn{1}{|l|}{Full Data} & \multicolumn{1}{l|}{X} & {\color[HTML]{FE0000} X}\\ \hline
+\multicolumn{1}{|l|}{Full Data} & \multicolumn{1}{l|}{X} & {\textcolor{red}{X}}\\ \hline
 \multicolumn{1}{|l|}{Missing data} & \multicolumn{1}{l|}{X} & X \\ \hline
 \end{tabular}
 \caption{Scenarios missing data in prediction tasks}
@@ -848,6 +673,70 @@ out2 |>
 
 ## Scenario two types of missings
 
+```{r, echo = FALSE}
+P = 5
+rho = 0.5
+R2 = 0.5
+Ntrain = 100
+Ntest = 10000
+
+# generate covarience matrix and beta coefficients
+V <- rho + (1-rho) * diag(P)
+b <- 1:P
+  
+# generate random noise, add the covariance structure 
+Xtrain <- matrix(rnorm(Ntrain * P), nrow = Ntrain) %*% chol(V)
+Xtest <- matrix(rnorm(Ntest * P), nrow = Ntest) %*% chol(V)
+  
+# generate the data, based on the R2 value
+Ytrain <- Xtrain %*% b * c(sqrt(R2 / b %*% V %*% b)) + rnorm(Ntrain, sd = sqrt(1-R2))
+Ytest <- Xtest %*% b * c(sqrt(R2 / b %*% V %*% b)) + rnorm(Ntest, sd = sqrt(1-R2))
+
+df_train = data.frame(Y = Ytrain, X = Xtrain)
+df_test = data.frame(Y = Ytest, X = Xtest)
+
+
+# create missingness
+# Define the columns you want to set to NA
+X_columns <- c("X.1", "X.2", "X.3", "X.4", "X.5")
+
+# Determine 20% of the rows to set to NA
+na_rows <- sample(1:nrow(df_train), size = 0.2 * nrow(df_train))
+
+# Set the values in the selected rows and columns to NA
+df_train[na_rows, X_columns] <- NA
+
+# add indicator if there is missingness
+missing_indicator <-  as.integer(apply(df_train[X_columns], 1, function(row) any(is.na(row))))
+
+# impute the missing data, once and multiple times
+imp1 <- mice::mice(df_train, m = 1, method = "norm.predict", print = FALSE)
+impm <- mice::mice(df_train, m = 5, method = "norm", print = FALSE)
+
+# create PI
+single_pi = pool_pi(imp1, df_test[,-1,drop=FALSE])
+multiple_pi = pool_pi(impm, df_test[,-1,drop=FALSE])
+true = df_test$Y
+
+# add missing ind
+#single_pi = data.frame(single_pi) %>% 
+  #rename(est = X1,
+         #lower = X2,
+         #upper = X3) %>% 
+  #mutate(miss_ind = missing_indicator)
+#data.frame(single_pi)
+
+
+#single_pi = cbind(single_pi,missing_indicator)
+#multiple_pi = cbind(single_pi,missing_indicator)
+
+
+# calculate coverage
+#coverage_single = mean(single_pi[,2] <= true & true <= single_pi[,3])
+#coverage_multiple = mean(multiple_pi[,2] <= true & true <= multiple_pi[,3])
+```
+
+
 \newpage
 
 
@@ -861,6 +750,7 @@ out2 |>
 
 Papers to include:
 \begin{itemize}
+\item Applied Linear Statistical Models (page 229)
 \item Regression with Missing X's: A Review
 \item Systematic review identifies the design and methodological conduct of studies on machine learning-based prediction models
 \end{itemize}
