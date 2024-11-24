@@ -83,3 +83,28 @@
 	year = {2018},
 	file = {Available Version (via Google Scholar):/Users/4243579/Zotero/storage/M6GTP6FA/Van Buuren - 2018 - Flexible imputation of missing data.pdf:application/pdf},
 }
+
+@article{deforth_performance_2024,
+	title = {The performance of prognostic models depended on the choice of missing value imputation algorithm: a simulation study},
+	volume = {176},
+	issn = {0895-4356},
+	shorttitle = {The performance of prognostic models depended on the choice of missing value imputation algorithm},
+	url = {https://www.sciencedirect.com/science/article/pii/S0895435624002956},
+	doi = {10.1016/j.jclinepi.2024.111539},
+	abstract = {Objectives
+The development of clinical prediction models is often impeded by the occurrence of missing values in the predictors. Various methods for imputing missing values before modeling have been proposed. Some of them are based on variants of multiple imputations by chained equations, while others are based on single imputation. These methods may include elements of flexible modeling or machine learning algorithms, and for some of them user-friendly software packages are available. The aim of this study was to investigate by simulation if some of these methods consistently outperform others in performance measures of clinical prediction models.
+Study Design and Setting
+We simulated development and validation cohorts by mimicking observed distributions of predictors and outcome variable of a real data set. In the development cohorts, missing predictor values were created in 36 scenarios defined by the missingness mechanism and proportion of noncomplete cases. We applied three imputation algorithms that were available in R software (R Foundation for Statistical Computing, Vienna, Austria): mice, aregImpute, and missForest. These algorithms differed in their use of linear or flexible models, or random forests, the way of sampling from the predictive posterior distribution, and the generation of a single or multiple imputed data set. For multiple imputation, we also investigated the impact of the number of imputations. Logistic regression models were fitted with the simulated development cohorts before (full data analysis) and after missing value generation (complete case analysis), and with the imputed data. Prognostic model performance was measured by the scaled Brier score, c-statistic, calibration intercept and slope, and by the mean absolute prediction error evaluated in validation cohorts without missing values. Performance of full data analysis was considered as ideal.
+Results
+None of the imputation methods achieved the model's predictive accuracy that would be obtained in case of no missingness. In general, complete case analysis yielded the worst performance, and deviation from ideal performance increased with increasing percentage of missingness and decreasing sample size. Across all scenarios and performance measures, aregImpute and mice, both with 100 imputations, resulted in highest predictive accuracy. Surprisingly, aregImpute outperformed full data analysis in achieving calibration slopes very close to one across all scenarios and outcome models. The increase of mice's performance with 100 compared to five imputations was only marginal. The differences between the imputation methods decreased with increasing sample sizes and decreasing proportion of noncomplete cases.
+Conclusion
+In our simulation study, model calibration was more affected by the choice of the imputation method than model discrimination. While differences in model performance after using imputation methods were generally small, multiple imputation methods as mice and aregImpute that can handle linear or nonlinear associations between predictors and outcome are an attractive and reliable choice in most situations.},
+	urldate = {2024-11-22},
+	journal = {Journal of Clinical Epidemiology},
+	author = {Deforth, Manja and Heinze, Georg and Held, Ulrike},
+	month = dec,
+	year = {2024},
+	keywords = {AregImpute, Complete case analysis, Mice, MissForest, Missing value imputation, Prediction model},
+	pages = {111539},
+	file = {ScienceDirect Snapshot:/Users/4243579/Zotero/storage/Y8S8PQ9Z/S0895435624002956.html:text/html},
+}

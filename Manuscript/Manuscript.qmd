@@ -20,8 +20,17 @@ keywords:
   - Missing data
   - Imputation
   - Prediction interval
+  - Being certain about the uncertain. 
 bibliography: pred_int.bib  
 ---
+
+
+## Journals to chose from
+
+\begin{itemize}
+\item Journal of Applied Statistics a/c?
+\item Scientific reports
+\end{itemize}
 
 ## Intoduction
 Prediction models are commonly used tools to assist in a decision making process by providing a forecast which is often accompanied by some uncertainty quantification. Before such models are actually deployed, we want to be sure that our expectation of the model performance is not optimistic. By splitting the data in a training and validation (or test) set overfitting can be limited, although we still see that the performance is often overestimated \textbf{REF}. 
@@ -93,29 +102,16 @@ And there are multiple settings of where the missingnes.
 \label{tab:my-table}
 \end{table}
 ```
-They way we fill in this table depends on the type of missingness, and how we deal with the missingness. Here we assume that the missingness is either MCAR or MAR. We then show what happens under three types of dealing with missingness:
+
+The way we fill in this table depends on the type of missingness, and how we deal with the missingness. Here we assume that the missingness is either MCAR or MAR. For single and multiple imputation we run into different problems. 
 
 ```{=tex}
 \begin{itemize}
-  \item Listwise deletion (this one is not a real option for the implementation phase)
   \item Single imputation
   \item Multiple imputation
 \end{itemize}
 ```
 
-```{=tex}
-\begin{table}[!htbp]
-\begin{tabular}{l|ll|}
-\cline{2-3}
- & \multicolumn{2}{l|}{\textbf{Model implementation}} \\ \hline
-\multicolumn{1}{|l|}{\textbf{Model Development}} & \multicolumn{1}{l|}{\textbf{Full data}} & \textbf{Missing data} \\ \hline
-\multicolumn{1}{|l|}{Full Data} & \multicolumn{1}{l|}{No problems} & Not a prediction for each patient \\ \hline
-\multicolumn{1}{|l|}{Missing data} & \multicolumn{1}{l|}{Model is not based on entire pop} & Many More problems \\ \hline
-\end{tabular}
-\caption{Scenarios missing data in prediction tasks for List wise deletion}
-\label{tab:my-table}
-\end{table}
-```
 
 ```{=tex}
 \begin{table}[!htbp]
@@ -147,11 +143,11 @@ They way we fill in this table depends on the type of missingness, and how we de
 
 ### Example of predictions with missing data
 
+Let's take the example of when we have want to make predictions, but we have missing data. There will be uncertainty in the X values in the formula as well as the $\hat{y}$ values. That can be seen in the following figure (left) showing the real vs the predicted values. We are now in the scenario that there are missings in the development dataset, this means that the coefficients of the regression model will vary and thus all predictions very.
+
 ```{r, echo = F}
 #knitr::include_graphics("Code/Figures/prediction_example.png")
 ```
-
-There will be uncertainty in the x values in the formula as well as the $\hat{y}$. That can be seen in the following figure (left) showing the real vs the predicted values. We are now in the scenario that there are missings in the development dataset, this means that the coefficients of the regression model will vary chaning all predictions.
 
 If we are in the scenario (right) with only missings in the model implementation phase then only the X values change for the people with missings; the coefficients stay the same. We thus see that the predictions stay the same for people with no missings.
 
@@ -163,11 +159,11 @@ If we zoom in on one row, and create prediction intervals with Equation \ref{eq:
 
 These five 95% prediction intervals are all valid, given that the imputed data is the real observed data. This is obviously not true, there is some uncertainty around the imputed values. The uncertainty is expressed in the different intervals that we see here.
 
-This means that if we know that the x values are imputed, non of these 5 predictions intervals are valid. We need a way to include the uncertainty around the x values in the prediction interval. Before we do that we will dive into how exacly the prediction interval is derived. 
+This means that if we know that the x values are imputed, non of these 5 predictions intervals are valid. We need a way to include the uncertainty around the x values in the prediction interval. Before we do that we will dive into how exactly the prediction interval is derived. 
 
 ## The Prediction interval
 
-The idea of a prediction interval is to show how certain we are about an individuals prediction. In contrast to a confidence intervals, which merely reflects our beliefs around the mean of the predictions. We use the following example of a linear regression model with a single predictor from \cite{neter_applied_1996}:
+The idea of a prediction interval is to show how certain we are about an individuals prediction. In contrast to a confidence intervals, which merely reflects our beliefs around the mean of the predictions. To show the difference between these two intervals we use the following example of a linear regression model with a single predictor from \cite{neter_applied_1996}:
 
 \begin{equation}
 \hat{y}_i = \beta_0 + \beta_1 X_i
@@ -183,7 +179,7 @@ E[\hat{y}_i] = E[y_i]
 \sigma^2[\hat{y}_i] = \sigma^2 \left[\frac{1}{n} + \frac{(X_i - \bar{X})^2}{\sum (X_h - \bar{X})^2}\right]
 \end{equation}
 
-The varience term is affected by how far an individuals X values are from the mean in the sample. This can be explained since we know that all regression lines need to pass through the point $(\bar{X}, \bar{Y})$. If the slope ($beta_1$) difference for two samples, then this difference the the difference in the prediction will be more pronounced as we move way from the interception. \textbf{Maybe make plot p.53}
+The variance term is affected by how far an individuals X values are from the mean in the sample. Take the example where we know that all regression lines need to pass through the point $(\bar{X}, \bar{Y})$. If the slope of two lines is different, then the difference in the predicted values will be more pronounced as we move way from the point where the two lines intersect.  
 
 Since $\sigma$ is a unknown parameter we can use our best guess of the estimated variance, which is:
 
@@ -191,19 +187,19 @@ Since $\sigma$ is a unknown parameter we can use our best guess of the estimated
 s^2 = \frac{\sum (y_i - \hat{y})^2}{n-k-1}
 \end{equation}
 
-where $k$ is the number of predictors. If we only have one predictor this collapse to the Mean squared error, we then have the following:
+where $k$ is the number of predictors. If we only have one predictor this collapse to the Mean Squared Error (MSE), we then have the following:
 
 \begin{equation}
 s^2[\hat{y}_i] = MSE \left[\frac{1}{n} + \frac{(X_i - \bar{X})^2}{\sum (X_h - \bar{X})^2}\right]
 \end{equation}
 
-where the standard error of $\hat{y}_i$ is equal to $s[\hat{y}_i]$. We now have all ingriedients needed to contruct a confidence interval:
+where the standard error of $\hat{y}_i$ is equal to $s[\hat{y}_i]$. We now have all ingredients needed to construct a confidence interval:
 
 \begin{equation}
 \hat{y}_i \pm  t_{1-\alpha/2 ; n-2} s[\hat{y}_i]
 \end{equation}
 
-This reflects our belief for the expected value of $\hat{y}_i$. If we are instead interested in the uncertainty around a new value of $\hat{y}_i$, we should take into account the variability in the probability distribution of Y; new values will be drawn from a distribution where the mean lies in the confidence interval, but the upper/lower bounds do not necessarily lie in the confidence interval. We thus have to use a different term for the variance:
+This reflects our belief for the expected value of $\hat{y}_i$, we can see this as our confidence in the average prediction for the specific values of X. If we are instead interested in the uncertainty around a new value of $\hat{y}_{i(new)}$, which we should be for individual prediction tasks, we should take into account the variability in the probability distribution of $\hat{y}_i$; new values will be drawn from a distribution where the mean is (usually) a point in the confidence interval with some additional variencie. We thus have to use a different term for the variance:
 
 \begin{equation}
 \sigma^2_{pred} = \sigma^2(y_{i(new)} - \hat{y}_i) = \sigma^2(y_{i(new)}) +  \sigma^2(\hat{y}_i) = \sigma^2 +  \sigma^2(\hat{y}_i) 
@@ -215,13 +211,13 @@ $\sigma^2_{pred}$ thus has two components: the variance of the distribution of Y
 s^2_{pred} = MSE \left[1 + \frac{1}{n} + \frac{(X_i - \bar{X})^2}{\sum (X_h - \bar{X})^2}\right]
 \end{equation}
 
-and sonsecuently we can use this $s^2_{pred}$ to create our prediction interval:
+and consequently we can use this $s^2_{pred}$ to create our prediction interval:
 
 \begin{equation}
 \hat{y}_i \pm  t_{1-\alpha/2 ; n-2} s_{pred}
 \end{equation}
 
-In the multivarate case of linear regression this formula is expended to:
+In the multivariate case of linear regression this formula is expended to:
 
 \begin{equation}
  \hat{y}_i \pm t_{\alpha/2, n-k-1} \sqrt{ \hat{\sigma}^2 * (1 + x^T_0(X^TX)^{-1}x_0)}
@@ -300,10 +296,25 @@ The new prediction interval will then :
 
 ```{=tex}
 \begin{equation}
- \bar{Q} \pm t_{\alpha/2, n-k-1} * \bar{U} + B + \frac{B}{m}
+ \bar{Q} \pm t_{\alpha/2, n-k-1} * (\bar{U} + B + \frac{B}{m})
 \end{equation}
 ```
 
+or full out:
+
+```{=tex}
+\begin{equation}
+ \bar{Q} \pm t_{\alpha/2, n-k-1} * (\frac{1}{m} \sum_{i =1}^m  \sqrt{ \hat{\sigma_i}^2 * (1 + x^T_{0_i}(X_i^TX_i)^{-1}x_{0_i})} + \frac{1}{m} \sum_{i =1}^m (\hat{y_i} - \bar{Q})^2 + \frac{\frac{1}{m} \sum_{i =1}^m (\hat{y_i} - \bar{Q})^2}{m})
+\end{equation}
+```
+
+
 In words, we see that the middle of the prediction interval is just the mean of the predicted values. The width of the prediction interval depends now on the average within variance and between variance, if there is no within variance then $B = 0$ and we can collapse the formula back to the original prediction interval.
+
+In general can decompose the variance terms in the pooled prediction interval so see what contributes to the width. $\bar{U}$ is simply the average width of the interval over the imputations, this will vary depending on if the imputed values of X are close the average values of X. $B$ is the additional variance that we see in the predictions; the predictions can vary if other X values are used in a fitted model. Alternatively the coefficients in a model can vary if we use different values of X and Y to develop the model. The term $\frac{B}{m}$ is a correction because we only use a limited number of imputations, and the effects will quickly decease when we increase m. 
+
+We can state that if less values of X are observed, the variance in the multiple predictions will be larger (B) and this will thus lead to a wider prediction interval.
+
+
 
 ## Simultation study

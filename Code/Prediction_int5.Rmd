@@ -117,6 +117,8 @@ ggmice::plot_pattern(mbased_finite_one$data)
 
 m1 = lm(y ~ ., truth)
 
+predict(m1, interval = "confidence")
+
 imputed_preds = mbased_finite_one %>% 
         complete("all") %>% 
   map(~.x %$% 
@@ -177,8 +179,10 @@ If we zoom in on one row, and create prediction intervals with Equation \ref{eq:
 crete_pred_int_2 = function(model, newdata){
   
   pred = predict(model,newdata = newdata, interval = "prediction")
+  pred2 = predict(model,newdata = newdata, interval = "confidence")
 
-  tibble(y_hat =pred[,1],  lb = pred[,2], ub = pred[,3])
+  tibble(y_hat =pred[,1],  lb = pred[,2], ub = pred[,3], lb_CI = pred2[,2],
+         ub_CI = pred2[,3])
 }
 
 mbased_finite_one %>% 
@@ -192,7 +196,8 @@ mbased_finite_one %>%
   filter(indicator == 3) %>% 
   ggplot(aes(x = y_true, y = imp_dataset)) +
   geom_point(aes(color = "True")) +
-  geom_errorbar(aes(xmin = lb, xmax = ub), width = 0.1) +
+  geom_errorbar(aes(xmin = lb, xmax = ub), width = 0.1, color = "grey") +
+  geom_errorbar(aes(xmin = lb_CI, xmax = ub_CI), width = 0.1) +
   geom_point(aes(x = y_hat, y = imp_dataset, color = "Pred using imp")) +
   labs(color = "Value") +
   theme_bw()
@@ -353,28 +358,33 @@ The estimate is now the mean of the predictions. The variance around the differe
 Now we can run a simulation study to look at the coverage, again thanks to Thom.
 
 ```{r, echo = F}
-predfunc <- \(x, fit, alpha = 0.05) {
+predfunc <- \(x, fit, alpha = 0.05, CI = FALSE) {
   tval <- qt(1 - alpha/2, fit$df.residual)
   summfit <- summary(fit)
   sigma <- summfit$sigma
   xmat <- model.matrix(~.,x)
-  se <- sqrt(1 + rowSums((xmat %*% summfit$cov.unscaled) * xmat))
+  if (CI == FALSE){
+    se <- sqrt(1 + rowSums((xmat %*% summfit$cov.unscaled) * xmat))
+  }
+  else{
+    se <- sqrt(rowSums((xmat %*% summfit$cov.unscaled) * xmat))
+  }
   xfit <- xmat %*% fit$coefficients
   return(cbind(fit = xfit, var = se^2 * sigma^2))
 }
 
-pool_pi <- \(imp, Xtest, pop = NULL) {
+pool_pi <- \(imp, Xtest, pop = NULL, CI = FALSE) {
   
   if (is.null(pop)){
     impdats <- mice::complete(imp, "all")
     fits <- lapply(impdats, \(dat) lm(Y ~ ., data = dat))
-    preds <- lapply(fits, \(fit) predfunc(Xtest, fit))
+    preds <- lapply(fits, \(fit) predfunc(Xtest, fit, CI = CI))
     df = fits[[1]]$df.residual
   }
   else{
     fit = lm(Y ~ ., data = pop)
     impdats <- mice::complete(imp, "all")
-    preds <- lapply(impdats, \(dat) predfunc(dat, fit))
+    preds <- lapply(impdats, \(dat) predfunc(dat, fit, CI = CI))
     df = fit$df.residual
   }
   
@@ -415,28 +425,28 @@ simdat <- function(Ntrain, Ntest, P, rho, R2, Npop = 1000000) {
 }
 
 sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
-                 propmis = 0.5, m = 10, pop = FALSE, pattern = FALSE) {
+                 propmis = 0.5, m = 10, pop = FALSE, pattern = FALSE, CI = FALSE) {
   
   # generate data
   dat <- simdat(Ntrain, Ntest, P, rho, R2)
   
   # generate a pattern for missingness
   if (pattern == TRUE & pop == FALSE){
-    M_miss<-matrix(rbinom(((P+1)*(P+1)), 1, prob = 0.5),nrow=P+1)
+    #M_miss<-matrix(rbinom(((P+1)*(P+1)), 1, prob = 0.5),nrow=P+1)
     M_miss = matrix(c(0,1,1,0,1,0,
-                      1,0,0,1,1,1,
-                      0,1,0,1,0,1,
+                      1,0,1,1,1,1,
+                      0,1,1,1,0,1,
                       0,0,1,0,1,0,
                       0,0,0,0,1,1,
-                      1,0,0,0,1,0),
+                      1,0,0,0,0,0),
                       nrow = 6, 
                       ncol = 6, 
                       byrow = TRUE)
     } 
   if(pattern == TRUE & pop == TRUE){
-    M_miss<-matrix(rbinom(((P)*(P)), 1, prob = 0.5),nrow=P)
+    #M_miss<-matrix(rbinom(((P)*(P)), 1, prob = 0.5),nrow=P)
     M_miss = matrix(c(0,1,1,0,1,
-                      1,0,0,1,1,
+                      1,0,1,1,1,
                       0,1,0,1,0,
                       0,0,1,0,1,
                       0,0,0,0,1),
@@ -467,22 +477,39 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
   
   # create the prediction interval 
   if (pop == FALSE){
-    single_pi = pool_pi(imp1, dat$test[,-1,drop=FALSE])
-    multiple_pi = pool_pi(impm, dat$test[,-1,drop=FALSE])
+    single_pi = pool_pi(imp1, dat$test[,-1,drop=FALSE], CI = CI)
+    multiple_pi = pool_pi(impm, dat$test[,-1,drop=FALSE], CI = CI)
     true = dat$test$Y
   } else{
-    single_pi = pool_pi(imp1, train, pop = dat$pop)
-    multiple_pi = pool_pi(impm, train, pop = dat$pop)
+    single_pi = pool_pi(imp1, train, pop = dat$pop, CI = CI)
+    multiple_pi = pool_pi(impm, train, pop = dat$pop, CI = CI)
     true = dat$train$Y
   }
   
   list(
     true = true,
     single_pi = single_pi,
-    multiple_pi = multiple_pi
+    multiple_pi = multiple_pi,
+    missing_count = missing_count
   )
 }
 ```
+
+```{r}
+# calc min sample size
+library(pmsampsize)
+
+out_test = simdat(10000, 10, 5, 0.5, 0.5)
+
+sd(out_test$train$Y)
+
+pmsampsize(type = "c", rsquared = 0.5, parameters = 5, shrinkage = 0.9, intercept = 0, sd = 1)
+
+# 1. Small optimism in predictor effect estimates as defined by a global shrinkage factor of ≥0.9
+# 2. small abso- lute difference of ≤ 0.05 in the apparent and adjusted R2; 
+# 3. precise estimation (a margin of error ≤ 10% of the true value) of the model's residual standard deviation; and similarly, # 4. precise estimation of the mean predicted out- come value (model intercept). 
+```
+
 
 ### Scenario only missing data in development
 
@@ -506,36 +533,52 @@ cl <- parallel::makeCluster(parallel::detectCores()-4)
 parallel::clusterExport(cl, varlist = funcs)
 
 out <- expand.grid(
-  sim = 1:1,
+  sim = 1:100,
   Ntrain = c(25, 50, 100, 200, 400),
   R2 = c(0.1, 0.5),
   propmis = c(0.15, 0.3, 0.6),
-  m = c(5, 10, 50)
+  m = c(10),
+  pattern = c(FALSE, TRUE)
 )
 
 out <- cbind(out, pbapply(out, 1, \(x) {
-  out <- sim(x["Ntrain"], R2 = x["R2"], propmis = x["propmis"], m = x["m"], pattern = TRUE)
+  out <- sim(x["Ntrain"], R2 = x["R2"], propmis = x["propmis"], m = x["m"], pattern = x["pattern"])
   c(coverage_single = mean(out$single_pi[,2] <= out$true & out$true <= out$single_pi[,3]),
     coverage_multiple = mean(out$multiple_pi[,2] <= out$true & out$true <= out$multiple_pi[,3]),
     mse_single = mean((out$single_pi[,1] - out$true)^2),
     mse_multiple = mean((out$multiple_pi[,1] - out$true)^2),
     var_bias_single = var(out$single_pi[,1] - out$true),
-    var_bias_multiple  = var(out$multiple_pi[,1] - out$true)
-  )
-}, cl = cl, simplify = FALSE) |>
+    var_bias_multiple  = var(out$multiple_pi[,1] - out$true),
+    missing_count = mean(out$missing_count))
+  }, cl = cl, simplify = FALSE) |>
   do.call(what = rbind))
 
 ```
+
+```{r}
+out %>% 
+  ggplot(aes(x = coverage_single )) +
+  geom_histogram() +
+  facet_wrap(~Ntrain) +
+  theme_classic()
+
+out %>% 
+  filter(Ntrain == 25) %>% 
+  mutate(cov_z = qnorm((coverage_multiple + 1e-5) / (1 + 2e-5))) %>% 
+  summarise(cov_c = pnorm(mean(cov_z)),
+            cov_m = mean(coverage_multiple))
+```
+
 
 In the following plot we compare the coverage of single versus multiple imputation:
 
 ```{r, echo = F, warning = F}
 # plot with number of ppl in the x axis and the coverage on the y axis. 
 out |>
-  group_by(Ntrain, R2, propmis, m) |>
+  group_by(Ntrain, R2, propmis, m, pattern) |>
   summarize(across(c(coverage_single, coverage_multiple), mean)) |>
   ungroup() %>%
-  filter(m == 10) %>% 
+  filter(m == 10 & pattern == FALSE) %>% 
   dplyr::select(Ntrain, propmis, R2, coverage_single, coverage_multiple) %>% 
   pivot_longer(cols = c("coverage_single", "coverage_multiple"), values_to = "coverage", names_to = "imputation") %>% 
   ggplot(aes(x = Ntrain, y = coverage, color = imputation)) +
@@ -545,6 +588,25 @@ out |>
   labs(y = " Coverage", x = "N development set", color = "Imputation method", title = "Coverage vs N development by proportion missings") +
   theme_bw() +
   facet_wrap(~R2+ propmis)
+
+ggsave("Figures/Cov_easy.png")
+
+out |>
+  group_by(Ntrain, R2, propmis, m, pattern) |>
+  summarize(across(c(coverage_single, coverage_multiple), mean)) |>
+  ungroup() %>%
+  filter(m == 10 & pattern == TRUE) %>% 
+  dplyr::select(Ntrain, propmis, R2, coverage_single, coverage_multiple) %>% 
+  pivot_longer(cols = c("coverage_single", "coverage_multiple"), values_to = "coverage", names_to = "imputation") %>% 
+  ggplot(aes(x = Ntrain, y = coverage, color = imputation)) +
+  geom_point() +
+  geom_line() +
+  geom_hline(yintercept = 0.95, line_type = "dashed", color = "grey")+
+  labs(y = " Coverage", x = "N development set", color = "Imputation method", title = "Coverage vs N development by proportion missings") +
+  theme_bw() +
+  facet_wrap(~R2+ propmis)
+
+ggsave("Figures/Cov_hard.png")
 ```
 
 We see that the coverage of multiple imputation is always better then single imputation. As the same size in the development phase increases the coverage increases, and as the proportion missings increases the coverage decreases.
@@ -597,36 +659,56 @@ out |>
 
 ```{r, echo = FALSE, warning=FALSE}
 out2 <- expand.grid(
-  sim = 1:1,
+  sim = 1:200,
   Ntrain = c(25, 50, 100, 200, 400),
-  R2 = c(0.1, 0.5),
+  R2 = c(0.5),
   propmis = c(0.15, 0.3, 0.6),
-  m = c(5, 10, 50)
+  m = c(5),
+  pattern = c(TRUE)
 )
 
-out2 <- cbind(out2, pbapply(out2, 1, \(x) {
-  out2 <- sim(x["Ntrain"], R2 = x["R2"], propmis = x["propmis"], m = x["m"], pop = TRUE)
-  c(coverage_single = mean(out2$single_pi[,2] <= out2$true & out2$true <= out2$single_pi[,3]),
-    coverage_multiple = mean(out2$multiple_pi[,2] <= out2$true & out2$true <= out2$multiple_pi[,3]),
-    mse_single = mean((out2$single_pi[,1] - out2$true)^2),
-    mse_multiple = mean((out2$multiple_pi[,1] - out2$true)^2),
-    var_bias_single = var(out2$single_pi[,1] - out2$true),
-    var_bias_multiple  = var(out2$multiple_pi[,1] - out2$true)
+out2 <- pbapply(out2, 1, \(x) {
+  sim_out <- sim(x["Ntrain"], R2 = x["R2"], propmis = x["propmis"], m = x["m"], pattern = x["pattern"], pop = TRUE)
+  
+  # Return all required individual-level statistics
+  data.frame(
+    Ntrain = x["Ntrain"],
+    R2 = x["R2"],
+    propmis = x["propmis"],
+    m = x["m"],
+    pattern = x["pattern"],
+    coverage_single = sim_out$single_pi[, 2] <= sim_out$true & sim_out$true <= sim_out$single_pi[, 3],
+    coverage_multiple = sim_out$multiple_pi[, 2] <= sim_out$true & sim_out$true <= sim_out$multiple_pi[, 3],
+    mse_single = (sim_out$single_pi[, 1] - sim_out$true)^2,
+    mse_multiple = (sim_out$multiple_pi[, 1] - sim_out$true)^2,
+    var_bias_single = (sim_out$single_pi[, 1] - sim_out$true)^2,  # Bias squared for variance calculation
+    var_bias_multiple = (sim_out$multiple_pi[, 1] - sim_out$true)^2,
+    missing_count = sim_out$missing_count
   )
-}, cl = cl, simplify = FALSE) |>
-  do.call(what = rbind))
+}, cl = cl, simplify = FALSE) |> do.call(what = rbind)
+
 ```
 
-In the following plot we compare the coverage of single versus multiple imputation:
+In the following plot we compare the coverage of single versus multiple imputation, by percertage missing and how many missing there are in a row:
 
 ```{r, echo = F, warning = F}
+# now group by how many missings
+out2 <- out2 %>%
+  group_by(Ntrain, R2, propmis, m, pattern, missing_count) %>%
+  summarise(
+    coverage_single = mean(coverage_single, na.rm = TRUE),
+    coverage_multiple = mean(coverage_multiple, na.rm = TRUE),
+    mse_single = mean(mse_single, na.rm = TRUE),
+    mse_multiple = mean(mse_multiple, na.rm = TRUE),
+    var_bias_single = mean(var_bias_single, na.rm = TRUE),
+    var_bias_multiple = mean(var_bias_multiple, na.rm = TRUE),
+    .groups = "drop"  # Ensure no grouping remains in the output
+  )
+
 # plot with number of ppl in the x axis and the coverage on the y axis. 
 out2 |>
-  group_by(Ntrain, R2, propmis, m) |>
-  summarize(across(c(coverage_single, coverage_multiple), mean)) |>
-  ungroup() %>%
-  filter(m == 10) %>% 
-  dplyr::select(Ntrain, propmis,R2, coverage_single, coverage_multiple) %>% 
+  #filter(m == 10 & pattern == 1 &  R2 == 0.5) %>% 
+  dplyr::select(Ntrain, propmis,missing_count, coverage_single, coverage_multiple) %>% 
   pivot_longer(cols = c("coverage_single", "coverage_multiple"), values_to = "coverage", names_to = "imputation") %>% 
   ggplot(aes(x = Ntrain, y = coverage, color = imputation)) +
   geom_point() +
@@ -634,55 +716,35 @@ out2 |>
   geom_hline(yintercept = 0.95, line_type = "dashed", color = "grey")+
   labs(y = " Coverage", x = "N deployment set", color = "Imputation method", title = "Coverage vs N development by proportion missings") +
   theme_bw() +
-  facet_wrap(~R2+ propmis)
+  facet_wrap(~propmis + missing_count)
 
+ggsave("Figures/Cov_dep_hard.png")
 ```
 
 We see that the coverage of multiple imputation is always better then single imputation. As the same size in the development phase increases the coverage increases, and as the proportion missings increases the coverage decreases.
 
-```{r, echo = F, warning = F}
-out2 |>
-  group_by(Ntrain, propmis) |>
-  summarize(across(c(mse_single, mse_multiple), mean)) |>
-  ungroup() %>%
-  dplyr::select(Ntrain, propmis, mse_single, mse_multiple) %>% 
-  pivot_longer(cols = c("mse_single", "mse_multiple"), values_to = "mse", names_to = "imputation") %>% 
-  ggplot(aes(x = Ntrain, y = mse, color = imputation)) +
-  geom_point() +
-  geom_line() +
-  labs(y = "mse", x = "N deployment set", color = "Imputation method", title = "mse vs N development by proportion missings") +
-  theme_bw() +
-  facet_wrap(~propmis)
-```
 
 
-```{r, echo = F, warning = F}
-out2 |>
-  group_by(Ntrain, propmis) |>
-  summarize(across(c(var_bias_single, var_bias_multiple), mean)) |>
-  ungroup() %>%
-  dplyr::select(Ntrain, propmis, var_bias_single, var_bias_multiple) %>% 
-  pivot_longer(cols = c("var_bias_single", "var_bias_multiple"), values_to = "var_bias", names_to = "imputation") %>% 
-  ggplot(aes(x = Ntrain, y = var_bias, color = imputation)) +
-  geom_point() +
-  geom_line() +
-  labs(y = " Var(y_hat - y)", x = "N deployment set", color = "Imputation method", title = "Varience in the error vs N development by proportion missings") +
-  theme_bw() +
-  facet_wrap(~propmis)
-```
-
-## Scenario two types of missings
-
-```{r, echo = FALSE}
+```{r}
+  # generate covarience matrix and beta coefficients
 P = 5
 rho = 0.5
-R2 = 0.5
-Ntrain = 100
-Ntest = 10000
-
-# generate covarience matrix and beta coefficients
 V <- rho + (1-rho) * diag(P)
+
+M_miss = matrix(c(0,1,1,1,1,
+                      1,0,0,1,1,
+                      0,1,0,1,0,
+                      0,0,1,0,1,
+                      0,0,0,0,1),
+                      nrow = 5, 
+                      ncol = 5, 
+                      byrow = TRUE)
 b <- 1:P
+R2 <- 0.5
+propmis <- 0.9
+m <- 10
+Ntrain = 1000000
+Ntest = 100000
   
 # generate random noise, add the covariance structure 
 Xtrain <- matrix(rnorm(Ntrain * P), nrow = Ntrain) %*% chol(V)
@@ -692,53 +754,140 @@ Xtest <- matrix(rnorm(Ntest * P), nrow = Ntest) %*% chol(V)
 Ytrain <- Xtrain %*% b * c(sqrt(R2 / b %*% V %*% b)) + rnorm(Ntrain, sd = sqrt(1-R2))
 Ytest <- Xtest %*% b * c(sqrt(R2 / b %*% V %*% b)) + rnorm(Ntest, sd = sqrt(1-R2))
 
-df_train = data.frame(Y = Ytrain, X = Xtrain)
-df_test = data.frame(Y = Ytest, X = Xtest)
+amp <- mice::ampute(Xtest, prop = propmis, patterns = M_miss, type = "RIGHT")$amp
 
-
-# create missingness
-# Define the columns you want to set to NA
-X_columns <- c("X.1", "X.2", "X.3", "X.4", "X.5")
-
-# Determine 20% of the rows to set to NA
-na_rows <- sample(1:nrow(df_train), size = 0.2 * nrow(df_train))
-
-# Set the values in the selected rows and columns to NA
-df_train[na_rows, X_columns] <- NA
-
-# add indicator if there is missingness
-missing_indicator <-  as.integer(apply(df_train[X_columns], 1, function(row) any(is.na(row))))
+missing_count <- rowSums(is.na(amp))
 
 # impute the missing data, once and multiple times
-imp1 <- mice::mice(df_train, m = 1, method = "norm.predict", print = FALSE)
-impm <- mice::mice(df_train, m = 5, method = "norm", print = FALSE)
+imp1 <- mice::mice(amp, m = 1, method = "norm.predict", print = FALSE)
+impm <- mice::mice(amp, m = m, method = "norm", print = FALSE)
 
-# create PI
-single_pi = pool_pi(imp1, df_test[,-1,drop=FALSE])
-multiple_pi = pool_pi(impm, df_test[,-1,drop=FALSE])
-true = df_test$Y
+# train the prediction model
+X_train_df = data.frame(Y = Ytrain, x= Xtrain)
+m1 = lm(Y ~ ., X_train_df)
 
-# add missing ind
-#single_pi = data.frame(single_pi) %>% 
-  #rename(est = X1,
-         #lower = X2,
-         #upper = X3) %>% 
-  #mutate(miss_ind = missing_indicator)
-#data.frame(single_pi)
+pool_pi2 <- \(imp, Xtest, fit) {
+  impdats <- mice::complete(imp, "all")
+  preds <- lapply(impdats, \(dat) predfunc(dat, fit))
+  df = fit$df.residual
+  
+  unlist(preds) |>
+    array(dim = c(nrow(Xtest), 2, length(impdats))) |>
+    apply(1, \(x) {
+      pooled <- mice::pool.scalar(Q = x[1,], U = x[2,])
+      if (is.na(pooled$b)) {
+        pooled$t <- pooled$ubar
+        pooled$df <- df
+      }
+      pooled$qbar + c(0, -1, 1) * sqrt(pooled$t) * qt(0.975, pooled$df)
+    }) |>
+    t()
+}
 
+single_pi = pool_pi2(imp1, Xtest, m1)
+multiple_pi = pool_pi2(impm, Xtest, m1)
+true = Ytest
 
-#single_pi = cbind(single_pi,missing_indicator)
-#multiple_pi = cbind(single_pi,missing_indicator)
+df_out = data.frame(true = true,
+                    missing_perc = missing_count,
+                    single = single_pi,
+                    multiple = multiple_pi)
 
+df_out %>% 
+  group_by(missing_perc) %>% 
+  summarise(cov_single = mean(single.2 <= true & true <= single.3),
+            cov_multiple = mean(multiple.2 <= true & true <= multiple.3))
 
-# calculate coverage
-#coverage_single = mean(single_pi[,2] <= true & true <= single_pi[,3])
-#coverage_multiple = mean(multiple_pi[,2] <= true & true <= multiple_pi[,3])
 ```
 
 
 \newpage
 
+## diagrams
+
+```{r, echo = F}
+DiagrammeR::grViz("digraph {
+
+graph [layout = dot, rankdir = LR]
+
+# define the global styles of the nodes. We can override these in box if we wish
+node [shape = rectangle, style = filled, fillcolor = Linen]
+
+data1 [label = 'Incomplete dataset', shape = folder, fillcolor = Beige]
+data2 [label = 'Imputation model', shape = folder, fillcolor = Beige]
+imp [label =  'Imputated \n Data']
+statistical [label = 'Statistical \n Analysis']
+coefs [label= 'Model (coefficients)']
+results2 [label= 'Predictions', shape = ellipse]
+
+# edge definitions with the node IDs
+{data1 data2}  -> imp -> statistical -> coefs
+{coefs, imp} -> results2
+}")
+```
+
+
+```{r, echo = F}
+# Create the graph object
+graph <- grViz("
+digraph {
+  graph [layout = dot, rankdir = LR]
+
+  # Define the global styles of the nodes
+  node [shape = rectangle, style = filled, fillcolor = Linen]
+
+  data1 [label = 'Incomplete dataset', shape = folder, fillcolor = Beige]
+  data2 [label = 'Imputation model', shape = folder, fillcolor = Beige]
+  imp [label = 'Imputated \n Data']
+  statistical [label = 'Statistical \n Analysis']
+  coefs [label = 'Model (coefficients)']
+  results2 [label = 'Predictions', shape = ellipse,  fillcolor = Grey]
+
+  # Edge definitions
+  {data1 data2} -> imp -> statistical -> coefs
+  {coefs, imp} -> results2
+}
+")
+
+# Export the diagram as SVG
+svg <- export_svg(graph)
+
+# Save as PNG (or PDF)
+rsvg_png(charToRaw(svg), "Figures/diagram.png")
+
+```
+
+```{r}
+graph <- grViz("
+digraph {
+  graph [layout = dot, rankdir = LR]
+
+  # Define the global styles of the nodes
+  node [shape = rectangle, style = filled, fillcolor = Linen]
+
+  data1 [label = 'Missing data in developement', shape = folder, fillcolor = Beige]
+  data2 [label = 'Missing data in deployment', shape = folder, fillcolor = Beige]
+  Pred_model [label = 'Prediction model']
+  coefs [label = 'Model Coefficients']
+  sigma [label = 'Residual standard error']
+  x_avg [label = 'Average X values']
+  x_depl [label = 'X values used for prediction']
+  y_hat [label = 'Predicted values for Y'] 
+  pi_width [label = 'Deviation of X_i to the average X'] 
+  results2 [label = 'Uncertainity in Prediction interval', shape = ellipse,  fillcolor = Grey]
+
+  # Edge definitions
+  data1 -> Pred_model -> {coefs, sigma, x_avg} -> results2
+  data2 -> x_depl -> {y_hat, pi_width} -> results2
+}
+")
+graph
+# Export the diagram as SVG
+svg <- export_svg(graph)
+
+# Save as PNG (or PDF)
+rsvg_png(charToRaw(svg), "Figures/diagram_unc.png")
+```
 
 
 ## TO DO
