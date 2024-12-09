@@ -1,7 +1,7 @@
 ---
 title: "Computing prediction intervals with missing data: the overconfident side of single imputation"
 authors:
-  - name: Florian & Thom & Gerko & Stef & Hanne?
+  - name: Florian & Thom & Gerko & Stef & Hanne? (in no particial order)
     department: Department of Methods and Statistics
     affiliation: Utrecht University
     location: Xxx
@@ -20,6 +20,7 @@ header-includes:
   - \usepackage{amsmath}
   - \usepackage{amsfonts}
   - \usepackage{amssymb}
+  - \usepackage{annotate-equations}
 ---
 
 # Intoduction
@@ -27,43 +28,48 @@ Missing data is a common problem in many domains. Imputation is often used to re
 
 For prediction tasks, multiple imputation is not so trivial. In some cases, models are used with a large computational burden (e.g., neural networks), so having multiple datasets means increasing the cost. In practice, we observe that for clinical prediction models, complete-case analysis is often used [@navarro_systematic_2023]; which is a waste of information. It has been shown that if the imputation model is congenial to the prediction model, then we should obtain unbiased predictions in the case of MCAR or MAR \textbf{is this true? If so, REF}, both for single and multiple imputation.
 
-Not only the prediction itself, but also the uncertainty around the prediction, is extremely important. Such information can assist in a decision-making process. A way to quantify the uncertainty around an estimate is a prediction interval [@neter_applied_1996]. This indicates the range we think the real value might be within, based on our prediction. The prediction interval is based on the model that we use and the specific X-values for the instance we want to make a prediction for.
+Not only the prediction itself, but also the uncertainty around the prediction, is extremely important. Such information can assist in a decision-making process. A way to quantify the uncertainty around an estimate is a prediction interval [@neter_applied_1996]. This indicates the range we think the real value might be within, based on our prediction. The prediction interval is based on the model that we use and the specific X-values for the instance we want to make a prediction for. INCLUDE: Prediction interval RF [@zhang_random_2020]. Conformal prediction [@zaffran_conformal_2023]. sim study [@deforth_performance_2024]
 
 In this paper, we show that using single imputation leads to prediction intervals that are too narrow. Multiple imputation can correct for the deficiency by pooling the prediction intervals using Rubin's rules. Multiple imputation is thus, next to inference, also important for prediction. 
 
-sim study [@deforth_performance_2024]
 
 # Missing data in prediction models
 
-In prediction tasks, we almost always develop a model with the intention of using it to predict values in a new population; we often don't have the outcomes available in the new population. How can we then correctly account for the missingness. 
+In a prediction model we obtain a function to transform our X variables to the Y, based on some observed training data:
 
-To be more concrete, we have data $D$ consisting of a set of pairs with pairs of predictors and outcomes $(X, y)$. Let's say that $D$ has some missings, so we have $D_{incomplete}$. Incomplete data cannot be directly used in most prediction models; we could just drop the rows with missings, but that would lead to less power and maybe only a part of the population we are interested in. A better option would be to fill the missings with educated guesses, we can use an imputation model to do so:
+\begin{equation}
+\hat{Y} = f(X, \theta)
+\end{equation}
+
+where $\theta$ denotes the parameters of the model
+
+To obtain such a prediction model, we use the training data to estimate $\theta$ (\textbf{fix this equation}):
+
+\begin{equation}
+\hat{\theta} = \argmin_\theta S(\theta | D_{training})
+\end{equation}
+
+
+where $D_{training}$ consists of a set of pairs with pairs of predictors and outcomes $(X, Y)$ and S is a objective function such as mean squarred error. The parameters of the model are obtained trough some sort of optimization problem such as maximum likelihood estimation, are Bayes formula.  When we deploy the model, we only have access to the X values, else we would not need a prediction model. We can make a new prediction for a person in a new test set using:
+
+\begin{equation}
+\hat{Y_{test}} = f(X_{test}, \hat{\theta})
+\label{pred}
+\end{equation}
+
+The prediction for a new person $\hat{Y_{test}}$ depends on two factors, the function used for prediction which depdens on the training data, and the new values for X. 
+
+Thus far we have discussed prediction models in general, let's now introduce missing values in our data. For a dataset $D$ we have some missings, so we have $D_{incomplete}$. Incomplete data cannot be directly used in most prediction models; we could just drop the rows with missings, but that would lead to less power and maybe only a part of the population we are interested in. A better option would be to fill the missings with educated guesses, we can use an imputation model to do so:
 
 \begin{equation}
 D_{imputed} = IMP(D_{incomplete})
 \end{equation}
 
-where IMP is some procedure to fill in the missings. The $D_{imputed}$ can then be used to create or use a prediction model. For a regression model the coefficients are conditional on the data:
+where IMP is some procedure to fill in the missings. The $D_{imputed}$ can then be used to create or use a prediction model. A common approach to impute, is to not impute the values one but multiple times to include our uncertainty around the missing values. When we perform multiple imputation then we often add some random noise to the imputation to include the uncertainty that we have around the imputed values. This results in different imputed data sets ($D_{imputed}^1 \neq D_{imputed}^2$), and thus different predictions. You can image that change in $D_{imputed}$ thus leads to a change in $(X, y)$. This can impacts the predictions in two ways. If there are missing in the training data then the model parameters ($\theta_{training}$) will vary based on the different imputations (Equation \ref{pred}). Alternatively if the test data has missings, the X values will differ. 
 
-\begin{equation}
- {\hat {\boldsymbol {\beta }}}=(\mathbf {X} ^{\mathsf {T}}\mathbf {X} )^{-1}\mathbf {X} ^{\mathsf {T}}\mathbf {y}
- \label{OLS}
-\end{equation}
+If we are only interested in the predicted values, then this should not be a big problem since all estimates are unbiased. When we are interested in the uncertainty around the estimates, this is a problem. By using only one imputed dataset we cannot observe the between predictions variance even tough it will contribute to the uncertainty that we have around the predicted values. 
 
-We can use these coefficients then to make a prediction for a new value:
-
-\begin{equation}
- {\hat {\boldsymbol {y }}}= {\hat {\boldsymbol {\beta_0 }}} + {\hat {\boldsymbol {\beta }}} * X 
- \label{pred}
-\end{equation}
-
-You can image that change in $D_{imputed}$ thus leads to a change in $(X, y)$. This impacts the predictions in two ways, firstly the ${\hat {\boldsymbol {\beta }}}$ will be different (Equation OLS). Secondly the product of the coefficients with the parameters will be different (Equation pred). 
-
-```{r, echo = F, fig.cap = " Flowchart missing data in prediction model pipeline \\label{fig:1}", fig.align='center'}
-#knitr::include_graphics("../Code/Figures/diagram.png", dpi = 100)
-```
-
-So now we know that the procedure to impute the missing values is related to the prediction value, but why does this matter? Well, if we perform multiple imputation then we often add some random noise to the imputation to include the uncertainty that we have around the imputed values. This results in different imputed data sets ($D_{imputed}^1 \neq D_{imputed}^2$), and thus different predictions. If we are only interested in the predicted values, then this should not be a big problem since all estimates are unbiased. When we are interested in the uncertainty around the estimates, this is a problem. By using only one imputed dataset we cannot observe the between predictions variance even tough it will contribute to the uncertainty that we have around the predicted values. 
+In this paper we focus on using OLS regression to obtain predictions, since it has a closed form solution for obtaining the prediction interval. This allows us to test our idea; it does not mean that this only holds for OLS regression. In contrary, we think it holds for any prediction model. 
 
 ## Missing data scenarios
 
@@ -159,8 +165,10 @@ and consequently we can use this $s^2_{pred}$ to create our prediction interval:
 In the multivariate case of linear regression this formula is expended to:
 
 \begin{equation}
- \hat{y}_0 \pm t_{\alpha/2, n-k-1} \sqrt{ \hat{\sigma}^2 * (1 + x^T_0(X^TX)^{-1}x_0)}
+ \hat{y}_i \pm t_{\alpha/2, n-k-1} \sqrt{ \hat{\sigma}^2 * (1 + x^T_i(X^TX)^{-1}x_i)}
 \end{equation}
+
+Where $\hat{y}_i = \beta_0 + \boldsymbol{\beta} * x_i$, with $\boldsymbol{\beta}$ a vector of coefficients. 
 
 # Pooling the predictions/intervals
 
@@ -168,38 +176,57 @@ We can pool the predictions using Rubins rules (see appendix). In our case Q is 
 
 ```{=tex}
 \begin{equation}
- \bar{Q} = \frac{1}{m} \sum_{i =1}^m (\hat{y_i})
+ \bar{Q_i} = \frac{1}{M} \sum_{m =1}^M (\hat{y_m})
 \end{equation}
 ```
 $\bar{U}$ is equal to (notation for the variance is bad):
 
 ```{=tex}
 \begin{equation}
- \bar{U} = \frac{1}{m} \sum_{i =1}^m  \sqrt{ \hat{\sigma_i}^2 * (1 + x^T_{0_i}(X_i^TX_i)^{-1}x_{0_i})}
+ \bar{U_i} = \frac{1}{M} \sum_{m =1}^M  \sqrt{ \hat{\sigma_m}^2 * (1 + x^T_{i_m}(X_m^TX_m)^{-1}x_{i_m})}
 \end{equation}
 ```
 and lastly B is equal to:
 
 ```{=tex}
 \begin{equation}
- B =  \frac{1}{m} \sum_{i =1}^m (\hat{y_i} - \bar{Q})^2
+ B_i =  \frac{1}{M} \sum_{m =1}^M (\hat{y_{i_m}} - \bar{Q_i})^2
 \end{equation}
 ```
 The new prediction interval will then :
 
 ```{=tex}
 \begin{equation}
- \bar{Q} \pm t_{\alpha/2, n-k-1} * (\bar{U} + B + \frac{B}{m})
+ \bar{Q_i} \pm t_{\alpha/2, n-k-1} * (\bar{U_i} + B_i + \frac{B_i}{M})
 \end{equation}
 ```
 
 or full out:
 
-```{=tex}
-\begin{equation}
- \bar{Q} \pm t_{\alpha/2, n-k-1} * (\frac{1}{m} \sum_{i =1}^m  \sqrt{ \hat{\sigma_i}^2 * (1 + x^T_{0_i}(X_i^TX_i)^{-1}x_{0_i})} + \frac{1}{m} \sum_{i =1}^m (\hat{y_i} - \bar{Q})^2 + \frac{\frac{1}{m} \sum_{i =1}^m (\hat{y_i} - \bar{Q})^2}{m})
-\end{equation}
+```{r, echo = F}
+#\begin{equation}
+ #\bar{Q} \pm t_{\alpha/2, n-k-1} * (\frac{1}{m} \sum_{i =1}^m  \sqrt{ \hat{\sigma_i}^2 * (1 + x^T_{0_i}(X_i^TX_i)^{-1}x_{0_i})} + #\frac{1}{m} \sum_{i =1}^m (\hat{y_i} - \bar{Q})^2 + \frac{\frac{1}{m} \sum_{i =1}^m (\hat{y_i} - \bar{Q})^2}{m})
+#\end{equation}
 ```
+
+\begin{equation}
+  \eqnmark[purple]{node1}{\bar{Q_i}}
+  \tikzmarknode{node2}{\pm}
+  \eqnmark[black]{node3}{t_{\alpha/2, n-k-1}}
+  \tikzmarknode{node4}{*}
+  \tikzmarknode{node5}{(}
+  \eqnmarkbox[blue]{node6}{\frac{1}{M} \sum_{m =1}^m  \sqrt{ \hat{\sigma_m}^2 * (1 + x^T_{i_m}(X_m^TX_m)^{-1}x_{i_m})}}
+  \tikzmarknode{node7}{+}
+  \eqnmarkbox[red]{node8}{\frac{1}{M} \sum_{m =1}^m (\hat{y_{i_m}} - \bar{Q_i})^2}
+  \tikzmarknode{node9}{+}
+  \eqnmarkbox[red]{node10}{\frac{\frac{1}{M} \sum_{m =1}^M (\hat{y_{i_m}} - \bar{Q_i})^2}{M}}
+  \tikzmarknode{node5}{)}
+\end{equation}
+\annotate[yshift=0.5em]{left}{node6}{Average width original prediction interval} 
+\annotate[yshift=-0.5em]{below,right}{node1}{Average prediction} 
+\annotate[yshift=-0.5em]{below,right}{node8}{Between prediction variance} 
+\annotate[yshift=0.5em]{above,right}{node10}{Finite sample correction}
+
 
 In words, we see that the middle of the prediction interval is just the mean of the predicted values. The width of the prediction interval depends now on the average within variance and between variance, if there is no within variance then $B = 0$ and we can collapse the formula back to the original prediction interval.
 
@@ -213,7 +240,7 @@ knitr::include_graphics("../Code/Figures/diagram_unc.png", dpi = 175)
 
 # Simultation study
 
-For each scenario we generate X values for a MVN distribution with mean 0, varience 1, and covarience if 0.5. We then generate a Y variable, where we fix the relationship between X and Y to have a R2 of 0.5. For this prediciton model we can perform a sample size calucation enusring.... [@riley]. This yiels that we need a minimun of \texbf{240} people in the development set. 
+For each scenario we generate X values for a MVN distribution with mean 0, variance 1, and variance if 0.5. We then generate a Y variable, where we fix the relationship between X and Y to have a R2 of 0.5. For this prediction model we can perform a sample size calculation enusring.... [@riley_minimum_2019]. This yields that we need a minimum of \textbf{240} people in the development set. 
 
 We assume that the data stems from one populations, if this were not the case and there was a case-shift then there are many problems for estimating the performance in a new setting [@amsterdam_causal_2024]. Some problems with development and deployment [@sisk_imputation_2023].
 
@@ -235,38 +262,7 @@ Place of the missingness & Development, Deployment \\ \hline
 \label{tab:sim}
 \end{table}
 
-Our outcome metric is the coverage, which is defined by how often the prediction interval contains the true value.
-
-In the case of missing at development we compare single/multiple imputation in the following way:
-\begin{enumerate}
-\item Generate $D_{train}$ ($X_{train}$, $Y_{train}$) and $D_{test}$ ($X_{test}$, $Y_{test}$)
-\item Induce missing in $D_{train}$
-\item Impute missing in $D_{train}$ m times
-\item Fit m regression models using $D_{train(imp)}$
-\item Predict $\hat{Y}_{test}$ using $X_{test}$ m times
-\item Create a prediction interval m times
-\item If m > 1, pool the predictions and prediction intervals
-\item Check how often $Y_{test}$ falls within the (pooled) prediction interval
-\end{enumerate}
-
-where m is 1 in case of single imputation. The test set is held constant at 10000 to ensure reduce the monte carlo varience. 
-
-In the case where we have missings at deployment we use a slightly different approach:
-
-\begin{enumerate}
-\item Generate $D_{train}$ ($X_{train}$, $Y_{train}$) and $D_{test}$ ($X_{test}$, $Y_{test}$)
-\item Fit one regression model using $D_{train}$ 
-\item Induce missing in $X_{test}$
-\item Impute missing in $X_{test}$ m times
-\item Predict $\hat{Y}_{test}$ using $X_{test(imp)}$ m times
-\item Create a prediction interval m times
-\item If m > 1, pool the predictions and prediction intervals
-\item Check how often $Y_{test}$ falls within the (pooled) prediction interval
-\end{enumerate}
-
-Here we keep the training size fixed at 10000 to reduce the Monte Carlo variation. 
-
-All analysis are perform in R version xxx, the full code is available at github...
+Our outcome metric is the coverage, which is defined by how often the prediction interval contains the true value. The details of the simulation are in the Appendix. All analysis are perform in R version xxx, the full code is available at github...
 
 
 # Results
@@ -274,12 +270,9 @@ All analysis are perform in R version xxx, the full code is available at github.
 ## Missing values at development
 
 ```{r, echo = F, fig.cap = "Coverage of prediction interval of y with a hard pattern\\label{fig:5}", fig.align='center' }
-knitr::include_graphics("../Code/Figures/Cov_easy.png", dpi = 500)
+knitr::include_graphics("../Code/Figures/Cov_easy_and_hard.png", dpi = 500)
 ```
 
-```{r, echo = F, fig.cap = "Coverage of prediction interval of y with a hard pattern\\label{fig:6}", fig.align='center' }
-knitr::include_graphics("../Code/Figures/Cov_hard.png", dpi = 500)
-```
 
 ## Missing values at deployment
 
@@ -300,6 +293,12 @@ Journals to chose from
 \item Royal journal of statisitcs a
 \item Scientific reports
 \end{itemize}
+
+\newpage
+
+# References
+
+<div id="refs"></div>
 
 \newpage
 
@@ -346,5 +345,34 @@ The total variance can then be defined as:
 ```
 with m being the number of imputations.
 
+## Simulation setup
 
+In the case of missing at development we compare single/multiple imputation in the following way:
+\begin{enumerate}
+\item Generate $D_{train}$ ($X_{train}$, $Y_{train}$) and $D_{test}$ ($X_{test}$, $Y_{test}$)
+\item Induce missing in $D_{train}$
+\item Impute missing in $D_{train}$ m times
+\item Fit m regression models using $D_{train(imp)}$
+\item Predict $\hat{Y}_{test}$ using $X_{test}$ m times
+\item Create a prediction interval m times
+\item If m > 1, pool the predictions and prediction intervals
+\item Check how often $Y_{test}$ falls within the (pooled) prediction interval
+\end{enumerate}
+
+where m is 1 in case of single imputation. The test set is held constant at 10000 to ensure reduce the monte carlo varience. 
+
+In the case where we have missings at deployment we use a slightly different approach:
+
+\begin{enumerate}
+\item Generate $D_{train}$ ($X_{train}$, $Y_{train}$) and $D_{test}$ ($X_{test}$, $Y_{test}$)
+\item Fit one regression model using $D_{train}$ 
+\item Induce missing in $X_{test}$
+\item Impute missing in $X_{test}$ m times
+\item Predict $\hat{Y}_{test}$ using $X_{test(imp)}$ m times
+\item Create a prediction interval m times
+\item If m > 1, pool the predictions and prediction intervals
+\item Check how often $Y_{test}$ falls within the (pooled) prediction interval
+\end{enumerate}
+
+Here we keep the training size fixed at 10000 to reduce the Monte Carlo variation. 
 

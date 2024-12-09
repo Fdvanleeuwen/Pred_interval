@@ -445,9 +445,8 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
     } 
   if(pattern == TRUE & pop == TRUE){
     #M_miss<-matrix(rbinom(((P)*(P)), 1, prob = 0.5),nrow=P)
-    M_miss = matrix(c(0,1,1,0,1,
-                      1,0,1,1,1,
-                      0,1,0,1,0,
+    M_miss = matrix(c(1,0,1,1,1,
+                      0,1,1,1,0,
                       0,0,1,0,1,
                       0,0,0,0,1),
                       nrow = 5, 
@@ -466,9 +465,11 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
   if (pop == TRUE){
     train = dat$train[,-1]
     amp <- mice::ampute(train, prop = propmis, patterns = M_miss, type = "RIGHT")$amp
+    missing_count = rowSums(is.na(amp))
   } else{
     # add missingness
     amp <- mice::ampute(dat$train, prop = propmis,patterns = M_miss, type = "RIGHT")$amp 
+    missing_count = NA
   }
   
   # impute the missing data, once and multiple times
@@ -510,7 +511,6 @@ pmsampsize(type = "c", rsquared = 0.5, parameters = 5, shrinkage = 0.9, intercep
 # 3. precise estimation (a margin of error ≤ 10% of the true value) of the model's residual standard deviation; and similarly, # 4. precise estimation of the mean predicted out- come value (model intercept). 
 ```
 
-
 ### Scenario only missing data in development
 
 ```{=tex}
@@ -533,16 +533,17 @@ cl <- parallel::makeCluster(parallel::detectCores()-4)
 parallel::clusterExport(cl, varlist = funcs)
 
 out <- expand.grid(
-  sim = 1:100,
+  sim = 1:50,
   Ntrain = c(25, 50, 100, 200, 400),
   R2 = c(0.1, 0.5),
+  rho = c(0.1, 0.5),
   propmis = c(0.15, 0.3, 0.6),
   m = c(10),
   pattern = c(FALSE, TRUE)
 )
 
 out <- cbind(out, pbapply(out, 1, \(x) {
-  out <- sim(x["Ntrain"], R2 = x["R2"], propmis = x["propmis"], m = x["m"], pattern = x["pattern"])
+  out <- sim(x["Ntrain"], R2 = x["R2"], propmis = x["propmis"], m = x["m"], rho = x["rho"], pattern = x["pattern"])
   c(coverage_single = mean(out$single_pi[,2] <= out$true & out$true <= out$single_pi[,3]),
     coverage_multiple = mean(out$multiple_pi[,2] <= out$true & out$true <= out$multiple_pi[,3]),
     mse_single = mean((out$single_pi[,1] - out$true)^2),
@@ -576,7 +577,7 @@ In the following plot we compare the coverage of single versus multiple imputati
 # plot with number of ppl in the x axis and the coverage on the y axis. 
 out |>
   group_by(Ntrain, R2, propmis, m, pattern) |>
-  summarize(across(c(coverage_single, coverage_multiple), mean)) |>
+  summarize(across(c(coverage_single, coverage_multiple), median)) |> # or median
   ungroup() %>%
   filter(m == 10 & pattern == FALSE) %>% 
   dplyr::select(Ntrain, propmis, R2, coverage_single, coverage_multiple) %>% 
@@ -585,11 +586,13 @@ out |>
   geom_point() +
   geom_line() +
   geom_hline(yintercept = 0.95, line_type = "dashed", color = "grey")+
-  labs(y = " Coverage", x = "N development set", color = "Imputation method", title = "Coverage vs N development by proportion missings") +
-  theme_bw() +
-  facet_wrap(~R2+ propmis)
+  labs(y = " Coverage", x = "N development set", title = "Coverage vs N development by proportion missings") +
+    scale_color_discrete(name = "Imputation method", labels = c("Multiple", "Single")) +
+    theme_bw() +
+  theme(legend.position = "bottom") +
+  facet_grid(propmis~R2)
 
-ggsave("Figures/Cov_easy.png")
+#ggsave("Figures/Cov_easy.png")
 
 out |>
   group_by(Ntrain, R2, propmis, m, pattern) |>
@@ -603,10 +606,50 @@ out |>
   geom_line() +
   geom_hline(yintercept = 0.95, line_type = "dashed", color = "grey")+
   labs(y = " Coverage", x = "N development set", color = "Imputation method", title = "Coverage vs N development by proportion missings") +
+  scale_color_discrete(name = "Imputation method", labels = c("Multiple", "Single")) +
   theme_bw() +
-  facet_wrap(~R2+ propmis)
+  theme(legend.position = "bottom") +
+  facet_grid(propmis~R2)
 
-ggsave("Figures/Cov_hard.png")
+#ggsave("Figures/Cov_hard.png")
+
+out |>
+  group_by(Ntrain, R2, propmis, m, pattern, rho) |>
+  summarize(across(c(coverage_single, coverage_multiple), mean)) |>
+  ungroup() %>%
+  filter(m == 10 & R2 == 0.5 & rho == 0.1) %>% 
+  dplyr::select(Ntrain, propmis, pattern, coverage_single, coverage_multiple) %>% 
+  mutate(pattern = ifelse(pattern == TRUE, "Mulivariate", "Univariate")) %>% 
+  pivot_longer(cols = c("coverage_single", "coverage_multiple"), values_to = "coverage", names_to = "imputation") %>% 
+  ggplot(aes(x = Ntrain, y = coverage, color = imputation)) +
+  geom_point() +
+  geom_line() +
+  geom_hline(yintercept = 0.95, line_type = "dashed", color = "grey")+
+  labs(y = " Coverage", x = "N development set", color = "Imputation method", title = "Coverage vs N development by proportion missings") +
+  scale_color_discrete(name = "Imputation method", labels = c("Multiple", "Single")) +
+  theme_bw() +
+  theme(legend.position = "bottom") +
+  facet_grid(propmis~pattern)
+
+out |>
+  group_by(Ntrain, R2, propmis, m, pattern, rho) |>
+  summarize(across(c(coverage_single, coverage_multiple), mean)) |>
+  ungroup() %>%
+  filter(m == 10 & R2 == 0.5 & rho == 0.5) %>% 
+  dplyr::select(Ntrain, propmis, pattern, coverage_single, coverage_multiple) %>% 
+  mutate(pattern = ifelse(pattern == TRUE, "Mulivariate", "Univariate")) %>% 
+  pivot_longer(cols = c("coverage_single", "coverage_multiple"), values_to = "coverage", names_to = "imputation") %>% 
+  ggplot(aes(x = Ntrain, y = coverage, color = imputation)) +
+  geom_point() +
+  geom_line() +
+  geom_hline(yintercept = 0.95, line_type = "dashed", color = "grey")+
+  labs(y = " Coverage", x = "N development set", color = "Imputation method", title = "Coverage vs N development by proportion missings") +
+  scale_color_discrete(name = "Imputation method", labels = c("Multiple", "Single")) +
+  theme_bw() +
+  theme(legend.position = "bottom") +
+  facet_grid(propmis~pattern)
+
+#ggsave("Figures/Cov_easy_and_hard.png")
 ```
 
 We see that the coverage of multiple imputation is always better then single imputation. As the same size in the development phase increases the coverage increases, and as the proportion missings increases the coverage decreases.
@@ -658,21 +701,30 @@ out |>
 ```
 
 ```{r, echo = FALSE, warning=FALSE}
+
+funcs <- ls()
+cl <- parallel::makeCluster(parallel::detectCores()-4)
+parallel::clusterExport(cl, varlist = funcs)
+
 out2 <- expand.grid(
-  sim = 1:200,
-  Ntrain = c(25, 50, 100, 200, 400),
+  sim = 1:500,
+  Ntrain = c(25, 50, 100, 200),
   R2 = c(0.5),
-  propmis = c(0.15, 0.3, 0.6),
-  m = c(5),
+  rho = c(0.1, 0.5),
+  propmis = c(0.15),
+  m = c(10),
   pattern = c(TRUE)
 )
 
+
 out2 <- pbapply(out2, 1, \(x) {
-  sim_out <- sim(x["Ntrain"], R2 = x["R2"], propmis = x["propmis"], m = x["m"], pattern = x["pattern"], pop = TRUE)
+  sim_out <- sim(x["Ntrain"], R2 = x["R2"], propmis = x["propmis"], m = x["m"],  rho = x["rho"],
+                 pattern = x["pattern"], pop = TRUE)
   
   # Return all required individual-level statistics
   data.frame(
     Ntrain = x["Ntrain"],
+    rho = x["rho"],
     R2 = x["R2"],
     propmis = x["propmis"],
     m = x["m"],
@@ -693,10 +745,10 @@ In the following plot we compare the coverage of single versus multiple imputati
 
 ```{r, echo = F, warning = F}
 # now group by how many missings
-out2 <- out2 %>%
-  group_by(Ntrain, R2, propmis, m, pattern, missing_count) %>%
+out2_use <- out2 %>%
+  group_by(Ntrain, rho, R2, propmis, m, pattern, missing_count) %>%
   summarise(
-    coverage_single = mean(coverage_single, na.rm = TRUE),
+    coverage_single = mean(coverage_single, na.rm = TRUE), # or median
     coverage_multiple = mean(coverage_multiple, na.rm = TRUE),
     mse_single = mean(mse_single, na.rm = TRUE),
     mse_multiple = mean(mse_multiple, na.rm = TRUE),
@@ -706,24 +758,26 @@ out2 <- out2 %>%
   )
 
 # plot with number of ppl in the x axis and the coverage on the y axis. 
-out2 |>
+out2_use |>
   #filter(m == 10 & pattern == 1 &  R2 == 0.5) %>% 
-  dplyr::select(Ntrain, propmis,missing_count, coverage_single, coverage_multiple) %>% 
+  dplyr::select(Ntrain, rho, propmis, missing_count, coverage_single, coverage_multiple) %>% 
   pivot_longer(cols = c("coverage_single", "coverage_multiple"), values_to = "coverage", names_to = "imputation") %>% 
   ggplot(aes(x = Ntrain, y = coverage, color = imputation)) +
   geom_point() +
   geom_line() +
   geom_hline(yintercept = 0.95, line_type = "dashed", color = "grey")+
-  labs(y = " Coverage", x = "N deployment set", color = "Imputation method", title = "Coverage vs N development by proportion missings") +
-  theme_bw() +
-  facet_wrap(~propmis + missing_count)
+  scale_color_discrete(name = "Imputation method", labels = c("Multiple", "Single")) +
+  labs(y = " Coverage", x = "N deployment set", title = "Coverage vs N development by proportion missings") +
+    theme_bw() +
+  theme(legend.position = "bottom") +
+  facet_grid(rho ~missing_count)
 
-ggsave("Figures/Cov_dep_hard.png")
+#ggsave("Figures/Cov_dep_hard_rho.png")
+
+# add full factorial
 ```
 
 We see that the coverage of multiple imputation is always better then single imputation. As the same size in the development phase increases the coverage increases, and as the proportion missings increases the coverage decreases.
-
-
 
 ```{r}
   # generate covarience matrix and beta coefficients
@@ -868,11 +922,11 @@ digraph {
   data1 [label = 'Missing data in developement', shape = folder, fillcolor = Beige]
   data2 [label = 'Missing data in deployment', shape = folder, fillcolor = Beige]
   Pred_model [label = 'Prediction model']
-  coefs [label = 'Model Coefficients']
+  coefs [label = 'Model Coefficients', fillcolor = Green]
   sigma [label = 'Residual standard error']
   x_avg [label = 'Average X values']
   x_depl [label = 'X values used for prediction']
-  y_hat [label = 'Predicted values for Y'] 
+  y_hat [label = 'Predicted values for Y', fillcolor = Green] 
   pi_width [label = 'Deviation of X_i to the average X'] 
   results2 [label = 'Uncertainity in Prediction interval', shape = ellipse,  fillcolor = Grey]
 
@@ -886,7 +940,7 @@ graph
 svg <- export_svg(graph)
 
 # Save as PNG (or PDF)
-rsvg_png(charToRaw(svg), "Figures/diagram_unc.png")
+rsvg_png(charToRaw(svg), "Figures/diagram_unc2.png")
 ```
 
 
