@@ -32,29 +32,35 @@ overconfident side of single imputation}
 
 
 % Pandoc citation processing
+%From Pandoc 3.1.8
+% definitions for citeproc citations
+\NewDocumentCommand\citeproctext{}{}
+\NewDocumentCommand\citeproc{mm}{%
+  \begingroup\def\citeproctext{#2}\cite{#1}\endgroup}
+\makeatletter
+ % allow citations to break across lines
+ \let\@cite@ofmt\@firstofone
+ % avoid brackets around text for \cite:
+ \def\@biblabel#1{}
+ \def\@cite#1#2{{#1\if@tempswa , #2\fi}}
+\makeatother
 \newlength{\cslhangindent}
 \setlength{\cslhangindent}{1.5em}
 \newlength{\csllabelwidth}
 \setlength{\csllabelwidth}{3em}
-\newlength{\cslentryspacingunit} % times entry-spacing
-\setlength{\cslentryspacingunit}{\parskip}
-% for Pandoc 2.8 to 2.10.1
-\newenvironment{cslreferences}%
-  {}%
-  {\par}
-% For Pandoc 2.11+
-\newenvironment{CSLReferences}[2] % #1 hanging-ident, #2 entry spacing
- {% don't indent paragraphs
-  \setlength{\parindent}{0pt}
+\newenvironment{CSLReferences}[2] % #1 hanging-indent, #2 entry-spacing
+ {\begin{list}{}{%
+  \setlength{\itemindent}{0pt}
+  \setlength{\leftmargin}{0pt}
+  \setlength{\parsep}{0pt}
   % turn on hanging indent if param 1 is 1
   \ifodd #1
-  \let\oldpar\par
-  \def\par{\hangindent=\cslhangindent\oldpar}
+   \setlength{\leftmargin}{\cslhangindent}
+   \setlength{\itemindent}{-1\cslhangindent}
   \fi
   % set entry spacing
-  \setlength{\parskip}{#2\cslentryspacingunit}
- }%
- {}
+  \setlength{\itemsep}{#2\baselineskip}}}
+ {\end{list}}
 \usepackage{calc}
 \newcommand{\CSLBlock}[1]{#1\hfill\break}
 \newcommand{\CSLLeftMargin}[1]{\parbox[t]{\csllabelwidth}{#1}}
@@ -81,10 +87,21 @@ Enter the text of your abstract here.
     Prediction interval
    \and
     Being certain about the uncertain.
+   \and
+    \textcolor{red}{Uncertainty propagation}
   }
 
-\hypertarget{intoduction}{%
-\section{Intoduction}\label{intoduction}}
+\section{Intoduction}\label{intoduction}
+
+\textcolor{red}{Many real-world data analysis problems are complicated by missing data. 
+People can refuse to answer certain questions in a questionnaire, drop out from a study, or a technical device may malfunction and fail to record some data. 
+Such missing data poses problems in subsequent analysis, for example because it does not allow to fit an analysis model. 
+As a consequence, model parameters cannot be estimated, and predictions cannot be calculated.
+Ad-hoc fixes to deal with missing data, such as listwise deletion or mean imputation, typically perform suboptimal, and may lead to biased estimates and incorrect uncertainty estimates.
+A more principled approach to deal with missing data is multiple imputation, which has been shown to be highly effective for including uncertainty about the missing data in the coefficients of our model.}
+
+\textcolor{red}{Maybe focus the above somewhat more on prediction models from the start; and here move to creating predictions with proper uncertainty quantification. And add references of course.
+I'm foreseeing something like: missing data poses problems in data analysis, also when creating predictions. Studies that investigate this problem for prediction models are scarce, and typically focus on prediction error, but neglect uncertainty estimates. These studies typically show that single imputation techniques lead to less noise in predictions (i.e., lower RMSE). However, RMSE is not the only interesting quantity when creating prediction models, and for decision making, adequate uncertainty estimates are very important. We show that single imputation methods lead to underestimates of the uncertainty around predictions, and that multiple imputation can correct for this.}
 
 Missing data is a common problem in many domains. Imputation is often
 used to replace the missing values. Multiple imputation, developed by
@@ -100,9 +117,10 @@ that we have around the values that we did not observe (Van Buuren
 For prediction tasks, we sometimes only care about the performance of
 the model and not the inference. In such cases, single imputation can be
 used as we will obtain unbiased predictions, if the imputation model is
-congenial to the prediction model \textbf{is this true?}. Not only the
-prediction itself, but also the uncertainty around the prediction, is
-extremely important. Such information can be valuable in decision-making
+congenial to the prediction model \textbf{is this true?}
+\textcolor{red}{THOM: I have to look this up}. Not only the prediction
+itself, but also the uncertainty around the prediction, is extremely
+important. Such information can be valuable in decision-making
 processes. A way to quantify the uncertainty around an estimate is a
 prediction interval, which can be used in combination with a number of
 models such as OLS regression, tree-based methods, and neural networks
@@ -126,9 +144,18 @@ prediction. Our method is an alternative to conformal prediction, where
 the intervals are widened based on some calibration set (Shafer and
 Vovk, n.d.; Zaffran et al. 2023).
 
-\hypertarget{missing-data-in-prediction-models}{%
 \section{Missing data in prediction
-models}\label{missing-data-in-prediction-models}}
+models}\label{missing-data-in-prediction-models}
+
+\textcolor{red}{I like sections like these, but maybe slightly restructure: something like this is a nice example, I think: \href{https://www.tandfonline.com/doi/pdf/10.1080/01621459.2023.2197686}. I always think that it helps to first consider the simple setting (complete data setting prediction intervals), and only then explain all terminology and necessary adjusted for the missing data case. Something like the following might work.}
+\textcolor{red}{We consider the prediction setting, where we have an outcome $Y = (Y_1, \dots, Y_n)$ and features $X = (X_1, X_2, ..., X_n)$. To enhance clarity, we focus on the linear regression setting, where $Y_i|X_i \stackrel{\text{i.i.d.}}{\sim}\mathcal{N}(X_i^T\beta, \sigma^2)$, where interest is in predicting $Y$ based on $X$. 
+Perhaps think a bit about the structure of the remainder, but I'm thinking something like:}
+
+\textcolor{red}{- First, complete data case, introduce train and test set, introduce that one's prediction is calculated as $\hat{Y}_\text{test} = X_\text{test}\hat{\beta}$ with $\hat\beta$ estimated on the training data, and that one can calculate a prediction interval for this prediction, that, under the assumptions of the model.}
+
+\textcolor{red}{- Explain terminology for missing data, where missing data occurs, etc.}
+
+\textcolor{red}{- How to do the same stuff with missing data (perhaps that should be a separate section), bit I think it would be very good if all the preliminaries are set already.}
 
 In a prediction model we obtain a function to transform our X variables
 to the Y:
@@ -208,9 +235,10 @@ interval. This allows us to test our idea; it does not mean that this
 only holds for OLS regression. In contrary, we think it holds for any
 prediction model.
 
-\hypertarget{the-prediction-interval-for-ols-regression}{%
 \section{The Prediction interval for OLS
-regression}\label{the-prediction-interval-for-ols-regression}}
+regression}\label{the-prediction-interval-for-ols-regression}
+
+\textcolor{red}{The preliminaries for this section are quite long, with first the simple linear regression case, and only thereafter the multiple linear regression case. I think it would be good to focus directly on the prediction of new cases (as the train/test paradigm runs throughout the paper), and perhaps only in a footnote or single sentence mention that it can be simpler if there is only one set.}
 
 The idea of a prediction interval is to show how certain we are about an
 individuals prediction. In contrast to a confidence intervals, which
@@ -303,9 +331,8 @@ to:
 Where \(\hat{y}_i = \beta_0 + \boldsymbol{\beta} * x_i\), with
 \(\boldsymbol{\beta}\) a vector of coefficients.
 
-\hypertarget{example-of-prediction-interval-with-missing-data}{%
 \subsection{Example of prediction interval with missing
-data}\label{example-of-prediction-interval-with-missing-data}}
+data}\label{example-of-prediction-interval-with-missing-data}
 
 In the case that we have missing data, which is been imputeded using
 multiple imputation, the X values will often vary resulting in different
@@ -331,6 +358,8 @@ prediction compared to a mean value.
 \caption{ Variability in prediction interval due to missing data\label{fig:3}}\label{fig:unnamed-chunk-1}
 \end{figure}
 
+\textcolor{red}{THOM: I think this Figure should be much more pronounced in an earlier stage already, because this is the core of the problem. With single imputation, we assume that we can reconstruct the true value for the missings, which is not true. We need to take into account that we are uncertain about the actual values, and this uncertainty should be propagated through all subsequent tasks.}
+
 These five 95\% prediction intervals are all valid, given that the
 imputed data is the real observed data. This is obviously not true,
 there is some uncertainty around the imputed values. The uncertainty is
@@ -341,9 +370,8 @@ predictions intervals are valid. We need a way to include the
 uncertainty around the X values in the prediction interval, which is
 shown in the next section.
 
-\hypertarget{pooling-the-predictionsintervals}{%
 \section{Pooling the
-predictions/intervals}\label{pooling-the-predictionsintervals}}
+predictions/intervals}\label{pooling-the-predictionsintervals}
 
 We can pool the predictions using Rubins rules (see appendix). In our
 case Q is equal to the predicted values \(\hat{y}\):
@@ -406,8 +434,7 @@ wider prediction interval. If there is no within variance, e.g.~there
 are no missing values, then \(B = 0\) and we can collapse the formula
 back to the original prediction interval.
 
-\hypertarget{simultation-study}{%
-\section{Simultation study}\label{simultation-study}}
+\section{Simultation study}\label{simultation-study}
 
 For each scenario we generate X values for a MVN distribution with mean
 0, variance 1, and variance if 0.5. We then generate a Y variable, where
@@ -446,8 +473,7 @@ prediction interval contains the true value. The details of the
 simulation are in the Appendix. All analysis are perform in R version
 xxx, the full code is available at github\ldots{}
 
-\hypertarget{results}{%
-\section{Results}\label{results}}
+\section{Results}\label{results}
 
 The results are split up into two sections. First, we discuss the effect
 of having uncertainty in the model parameters (\(\hat{\theta}\) from
@@ -456,9 +482,8 @@ we discuss the case where there are missing values, in \(X_{test}\) when
 we want to deploy the model. The outcome metric is coverage of the
 prediction intervals.
 
-\hypertarget{missing-values-at-development}{%
 \subsection{Missing values at
-development}\label{missing-values-at-development}}
+development}\label{missing-values-at-development}
 
 In the Figure \ref{fig:5} we can see the coverage versus the number of
 examples in the training set. The figure is further split up by if rows
@@ -483,9 +508,8 @@ when the proportion of missing values is large.
 \caption{Coverage of prediction interval of y with a hard pattern\label{fig:5}}\label{fig:unnamed-chunk-4}
 \end{figure}
 
-\hypertarget{missing-values-at-deployment}{%
 \subsection{Missing values at
-deployment}\label{missing-values-at-deployment}}
+deployment}\label{missing-values-at-deployment}
 
 When there are missing values when we deploy the model, we could like
 the model to obtain good coverage regardless of the number of missing
@@ -505,8 +529,7 @@ has less certain information to base it's estimates off.
 \caption{Coverage of prediction interval of y with a hard pattern\label{fig:7}}\label{fig:unnamed-chunk-5}
 \end{figure}
 
-\hypertarget{discussion}{%
-\section{Discussion}\label{discussion}}
+\section{Discussion}\label{discussion}
 
 We have shown that single imputation of missing data leads to
 uncercoverage of the prediction interval.
@@ -522,41 +545,40 @@ Journals to chose from
 
 \newpage
 
-\hypertarget{references}{%
-\section{References}\label{references}}
+\section{References}\label{references}
 
-\hypertarget{refs}{}
+\phantomsection\label{refs}
 \begin{CSLReferences}{1}{0}
-\leavevmode\vadjust pre{\hypertarget{ref-amsterdam_causal_2024}{}}%
+\bibitem[\citeproctext]{ref-amsterdam_causal_2024}
 Amsterdam, Wouter A. C. van. 2024. {``A Causal Viewpoint on Prediction
 Model Performance Under Changes in Case-Mix: Discrimination and
 Calibration Respond Differently for Prognosis and Diagnosis
 Predictions.''} arXiv. \url{http://arxiv.org/abs/2409.01444}.
 
-\leavevmode\vadjust pre{\hypertarget{ref-khosravi_comprehensive_2011}{}}%
+\bibitem[\citeproctext]{ref-khosravi_comprehensive_2011}
 Khosravi, Abbas, Saeid Nahavandi, Doug Creighton, and Amir F. Atiya.
 2011. {``Comprehensive Review of Neural Network-Based Prediction
 Intervals and New Advances.''} \emph{IEEE Transactions on Neural
 Networks} 22 (9): 1341--56.
 \url{https://ieeexplore.ieee.org/abstract/document/5966350/?casa_token=yWN0CWlNfBAAAAAA:C01j5O_oNXvvflW6tzky4ducBR_UR4Ui2fX2Z_pno7Lz6KPYLNdTcNtfjqLq8mMtxJhEHvOu_7c}.
 
-\leavevmode\vadjust pre{\hypertarget{ref-neter_applied_1996}{}}%
+\bibitem[\citeproctext]{ref-neter_applied_1996}
 Neter, John, Michael H. Kutner, Christopher J. Nachtsheim, and William
 Wasserman. 1996. {``Applied Linear Statistical Models.''}
 \url{https://mubert.marshall.edu/bert/syllabi/310720160114404301635160.pdf}.
 
-\leavevmode\vadjust pre{\hypertarget{ref-riley_minimum_2019}{}}%
+\bibitem[\citeproctext]{ref-riley_minimum_2019}
 Riley, Richard D., Kym I. E. Snell, Joie Ensor, Danielle L. Burke, Frank
 E. Harrell Jr, Karel G. M. Moons, and Gary S. Collins. 2019. {``Minimum
 Sample Size for Developing a Multivariable Prediction Model: {Part} {I}
 -- {Continuous} Outcomes.''} \emph{Statistics in Medicine} 38 (7):
 1262--75. \url{https://doi.org/10.1002/sim.7993}.
 
-\leavevmode\vadjust pre{\hypertarget{ref-shafer_tutorial_nodate}{}}%
+\bibitem[\citeproctext]{ref-shafer_tutorial_nodate}
 Shafer, Glenn, and Vladimir Vovk. n.d. {``A {Tutorial} on {Conformal}
 {Prediction}.''}
 
-\leavevmode\vadjust pre{\hypertarget{ref-sisk_imputation_2023}{}}%
+\bibitem[\citeproctext]{ref-sisk_imputation_2023}
 Sisk, Rose, Matthew Sperrin, Niels Peek, Maarten Van Smeden, and Glen
 Philip Martin. 2023. {``Imputation and Missing Indicators for Handling
 Missing Data in the Development and Deployment of Clinical Prediction
@@ -564,19 +586,19 @@ Models: {A} Simulation Study.''} \emph{Statistical Methods in Medical
 Research} 32 (8): 1461--77.
 \url{https://doi.org/10.1177/09622802231165001}.
 
-\leavevmode\vadjust pre{\hypertarget{ref-van_buuren_flexible_2018}{}}%
+\bibitem[\citeproctext]{ref-van_buuren_flexible_2018}
 Van Buuren, Stef. 2018. \emph{Flexible Imputation of Missing Data}. CRC
 press.
-\url{https://books.google.com/books?hl=nl\&lr=\&id=lzb3DwAAQBAJ\&oi=fnd\&pg=PP1\&dq=Flexible+Imputation+of+Missing+Data\&ots=Vh2U_JhbX-\&sig=Cv43tBLqwOf6_AMbIK-XHhSTV0k}.
+\url{https://books.google.com/books?hl=nl&lr=&id=lzb3DwAAQBAJ&oi=fnd&pg=PP1&dq=Flexible+Imputation+of+Missing+Data&ots=Vh2U_JhbX-&sig=Cv43tBLqwOf6_AMbIK-XHhSTV0k}.
 
-\leavevmode\vadjust pre{\hypertarget{ref-zaffran_conformal_2023}{}}%
+\bibitem[\citeproctext]{ref-zaffran_conformal_2023}
 Zaffran, Margaux, Aymeric Dieuleveut, Julie Josse, and Yaniv Romano.
 2023. {``Conformal {Prediction} with {Missing} {Values}.''} In
 \emph{Proceedings of the 40th {International} {Conference} on {Machine}
 {Learning}}, 40578--604. PMLR.
 \url{https://proceedings.mlr.press/v202/zaffran23a.html}.
 
-\leavevmode\vadjust pre{\hypertarget{ref-zhang_random_2020}{}}%
+\bibitem[\citeproctext]{ref-zhang_random_2020}
 Zhang, Haozhe, Joshua Zimmerman, Dan Nettleton, and Daniel J. Nordman.
 2020. {``Random {Forest} {Prediction} {Intervals}.''} \emph{The American
 Statistician} 74 (4): 392--406.
@@ -586,11 +608,9 @@ Statistician} 74 (4): 392--406.
 
 \newpage
 
-\hypertarget{appendix}{%
-\section{Appendix}\label{appendix}}
+\section{Appendix}\label{appendix}
 
-\hypertarget{rubins-rules}{%
-\subsection{Rubin's Rules}\label{rubins-rules}}
+\subsection{Rubin's Rules}\label{rubins-rules}
 
 We start with the parameter of interest Q, \(\hat{y}\) in our case,
 where we take the mean of the observed values over the different
@@ -630,8 +650,7 @@ The total variance can then be defined as:
 
 with m being the number of imputations.
 
-\hypertarget{simulation-setup}{%
-\subsection{Simulation setup}\label{simulation-setup}}
+\subsection{Simulation setup}\label{simulation-setup}
 
 In the case of missing at development we compare single/multiple
 imputation in the following way:

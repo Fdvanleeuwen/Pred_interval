@@ -13,6 +13,7 @@ keywords:
   - Imputation
   - Prediction interval
   - Being certain about the uncertain. 
+  - \textcolor{red}{Uncertainty propagation}
 bibliography: pred_int.bib
 biblio-style: unsrt
 output: rticles::arxiv_article
@@ -24,15 +25,37 @@ header-includes:
 ---
 
 # Intoduction
+
+\textcolor{red}{Many real-world data analysis problems are complicated by missing data. 
+People can refuse to answer certain questions in a questionnaire, drop out from a study, or a technical device may malfunction and fail to record some data. 
+Such missing data poses problems in subsequent analysis, for example because it does not allow to fit an analysis model. 
+As a consequence, model parameters cannot be estimated, and predictions cannot be calculated.
+Ad-hoc fixes to deal with missing data, such as listwise deletion or mean imputation, typically perform suboptimal, and may lead to biased estimates and incorrect uncertainty estimates.
+A more principled approach to deal with missing data is multiple imputation, which has been shown to be highly effective for including uncertainty about the missing data in the coefficients of our model.}
+
+\textcolor{red}{Maybe focus the above somewhat more on prediction models from the start; and here move to creating predictions with proper uncertainty quantification. And add references of course.
+I'm foreseeing something like: missing data poses problems in data analysis, also when creating predictions. Studies that investigate this problem for prediction models are scarce, and typically focus on prediction error, but neglect uncertainty estimates. These studies typically show that single imputation techniques lead to less noise in predictions (i.e., lower RMSE). However, RMSE is not the only interesting quantity when creating prediction models, and for decision making, adequate uncertainty estimates are very important. We show that single imputation methods lead to underestimates of the uncertainty around predictions, and that multiple imputation can correct for this.}
+
+
 Missing data is a common problem in many domains. Imputation is often used to replace the missing values. Multiple imputation, developed by Rubin, has been shown to be highly effective for including uncertainty about the missing data in the coefficients of our model. In multiple imputation, we obtain numerous estimates of the missing value and perform inference on all of them separately. These different estimates are then pooled in a way to include the between-estimate variance. The advantage of multiple imputation is that we can capture the uncertainty that we have around the values that we did not observe [@van_buuren_flexible_2018].
 
-For prediction tasks, we sometimes only care about the performance of the model and not the inference. In such cases, single imputation can be used as we will obtain unbiased predictions, if the imputation model is congenial to the prediction model \textbf{is this true?}. Not only the prediction itself, but also the uncertainty around the prediction, is extremely important. Such information can be valuable in decision-making processes. A way to quantify the uncertainty around an estimate is a prediction interval, which can be used in combination with a number of models such as OLS regression, tree-based methods, and neural networks [@neter_applied_1996; @zhang_random_2020; @khosravi_comprehensive_2011]. The prediction interval is based on the input for a specific case, so each individual obtains their own interval.
+For prediction tasks, we sometimes only care about the performance of the model and not the inference. In such cases, single imputation can be used as we will obtain unbiased predictions, if the imputation model is congenial to the prediction model \textbf{is this true?} \textcolor{red}{THOM: I have to look this up}. Not only the prediction itself, but also the uncertainty around the prediction, is extremely important. Such information can be valuable in decision-making processes. A way to quantify the uncertainty around an estimate is a prediction interval, which can be used in combination with a number of models such as OLS regression, tree-based methods, and neural networks [@neter_applied_1996; @zhang_random_2020; @khosravi_comprehensive_2011]. The prediction interval is based on the input for a specific case, so each individual obtains their own interval.
 
 One can imagine that it is not easy to create a prediction model, and predictions/intervals thereafter, with missing data. First we need to chose a method impute the missing values based on if we want single of multiple imputation. Multiple imputation has a downside as models will need to be fitted for each imputed dataset, leading to an increase in computational cost. So a reader might wonder, what is even the upside of using multiple imputation when the objective is to make predictions?
 
 In this paper, we show that using single imputation leads to prediction intervals that are too narrow. Multiple imputation can correct for the deficiency by pooling the prediction intervals using Rubin's rules. Multiple imputation is thus, next to inference, also important for prediction. Our method is an alternative to conformal prediction, where the intervals are widened based on some calibration set [@shafer_tutorial_nodate; @zaffran_conformal_2023].
 
 # Missing data in prediction models
+
+\textcolor{red}{I like sections like these, but maybe slightly restructure: something like this is a nice example, I think: \href{https://www.tandfonline.com/doi/pdf/10.1080/01621459.2023.2197686}. I always think that it helps to first consider the simple setting (complete data setting prediction intervals), and only then explain all terminology and necessary adjusted for the missing data case. Something like the following might work.}
+\textcolor{red}{We consider the prediction setting, where we have an outcome $Y = (Y_1, \dots, Y_n)$ and features $X = (X_1, X_2, ..., X_n)$. To enhance clarity, we focus on the linear regression setting, where $Y_i|X_i \stackrel{\text{i.i.d.}}{\sim}\mathcal{N}(X_i^T\beta, \sigma^2)$, where interest is in predicting $Y$ based on $X$. 
+Perhaps think a bit about the structure of the remainder, but I'm thinking something like:}
+
+\textcolor{red}{- First, complete data case, introduce train and test set, introduce that one's prediction is calculated as $\hat{Y}_\text{test} = X_\text{test}\hat{\beta}$ with $\hat\beta$ estimated on the training data, and that one can calculate a prediction interval for this prediction, that, under the assumptions of the model.}
+
+\textcolor{red}{- Explain terminology for missing data, where missing data occurs, etc.}
+
+\textcolor{red}{- How to do the same stuff with missing data (perhaps that should be a separate section), bit I think it would be very good if all the preliminaries are set already.}
 
 In a prediction model we obtain a function to transform our X variables to the Y:
 
@@ -73,6 +96,8 @@ If we are only interested in the predicted values, then this should not be a big
 In this paper we focus on using OLS regression to obtain predictions, since it has a closed form solution for obtaining the prediction interval. This allows us to test our idea; it does not mean that this only holds for OLS regression. In contrary, we think it holds for any prediction model. 
 
 # The Prediction interval for OLS regression
+
+\textcolor{red}{The preliminaries for this section are quite long, with first the simple linear regression case, and only thereafter the multiple linear regression case. I think it would be good to focus directly on the prediction of new cases (as the train/test paradigm runs throughout the paper), and perhaps only in a footnote or single sentence mention that it can be simpler if there is only one set.}
 
 The idea of a prediction interval is to show how certain we are about an individuals prediction. In contrast to a confidence intervals, which merely reflects our beliefs around the mean of the predictions. To show the difference between these two intervals we use the following example of a linear regression model with a single predictor from [@neter_applied_1996]:
 
@@ -145,6 +170,8 @@ To visualise the problem, we zoom in on one specific row of the original dataset
 ```{r, echo = F, fig.cap = " Variability in prediction interval due to missing data\\label{fig:3}", fig.align='center' }
 knitr::include_graphics("../Code/Figures/prediction_one.png", dpi = 600)
 ```
+
+\textcolor{red}{THOM: I think this Figure should be much more pronounced in an earlier stage already, because this is the core of the problem. With single imputation, we assume that we can reconstruct the true value for the missings, which is not true. We need to take into account that we are uncertain about the actual values, and this uncertainty should be propagated through all subsequent tasks.}
 
 These five 95% prediction intervals are all valid, given that the imputed data is the real observed data. This is obviously not true, there is some uncertainty around the imputed values. The uncertainty is expressed in the different intervals that we see here.
 
