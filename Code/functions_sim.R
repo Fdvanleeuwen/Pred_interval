@@ -11,13 +11,19 @@ predfunc <- \(x, fit, alpha = 0.05) {
   return(cbind(fit = xfit, var = se^2 * sigma^2))
 }
 
-pool_pi <- \(imp, Xtest, model = NULL) {
+pool_pi <- \(imp, model = NULL) {
   impdats <- mice::complete(imp, "all")
-  fits <- lapply(impdats, \(dat) lm(Y ~ ., data = dat))
-  preds <- lapply(fits, \(fit) predfunc(Xtest, fit))
+  traindats <- lapply(impdats, \(dat) subset(dat, set == "train", select = -set))
+  testdats <- lapply(impdats, \(dat) subset(dat, set == "test", select = -c(set, Y)))
+  
+  fits <- lapply(traindats, \(dat) lm(Y~., dat))
+  preds <- Map(predfunc, x = testdats, fit = fits)
+  # 
+  # fits <- lapply(impdats, \(dat) lm(Y ~ ., data = dat))
+  # preds <- lapply(fits, \(fit) predfunc(Xtest, fit))
   
   unlist(preds) |>
-    array(dim = c(nrow(Xtest), 2, length(impdats))) |>
+    array(dim = c(nrow(testdats[[1]]), 2, length(impdats))) |>
     apply(1, \(x) {
       pooled <- mice::pool.scalar(Q = x[1,], U = x[2,])
       if (is.na(pooled$b)) {
@@ -30,51 +36,79 @@ pool_pi <- \(imp, Xtest, model = NULL) {
 }
 
 
-
-simdat <- function(Ntrain, Ntest, P, rho, R2) {
+gendat <- function(Ntrain, Ntest, P, rho, R2) {
   V <- rho + (1-rho) * diag(P)
   b <- 1:P
   
-  Xtrain <- matrix(rnorm(Ntrain * P), nrow = Ntrain) %*% chol(V)
-  Xtest <- matrix(rnorm(Ntest * P), nrow = Ntest) %*% chol(V)
-  Ytrain <- Xtrain %*% b * c(sqrt(R2 / b %*% V %*% b)) + rnorm(Ntrain, sd = sqrt(1-R2))
-  Ytest <- Xtest %*% b * c(sqrt(R2 / b %*% V %*% b)) + rnorm(Ntest, sd = sqrt(1-R2))
-  Xpop <- matrix(rnorm(1000000 * P), nrow = 1000000) %*% chol(V)
-  Ypop <- Xpop %*% b * c(sqrt(R2 / b %*% V %*% b)) + rnorm(1000000, sd = sqrt(1-R2))
-  
+  X <- matrix(rnorm((Ntrain+Ntest) * P), nrow = Ntrain + Ntest) %*% chol(V)
+  Y <- X %*% b * c(sqrt(R2 / b %*% V %*% b)) + rnorm(Ntrain + Ntest, sd = sqrt(1-R2))
+
   list(
-    train = data.frame(Y = Ytrain, X = Xtrain),
-    test = data.frame(Y = Ytest, X = Xtest),
-    pop = data.frame(Y = Xpop, X = Ypop)
+    train = data.frame(Y = Y[1:Ntrain,], X = X[1:Ntrain,]),
+    test = data.frame(Y = Y[(Ntrain+1):(Ntrain+Ntest),], X = X[(Ntrain+1):(Ntrain+Ntest),])
   )
 }
 
 sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
-                propmis = 0.5, m = 10) {
-  dat <- simdat(Ntrain, Ntest, P, rho, R2)
-  amp <- mice::ampute(dat$train, prop = propmis)$amp
+                propmiss = 0.5, patmiss = c("diag", "upper.tri"), 
+                miss = "train", m = 10) {
   
-  imp1 <- mice::mice(amp, m = 1, method = "norm.predict", print = FALSE)
-  impm <- mice::mice(amp, m = m, method = "norm", print = FALSE)
+  obs <- gendat(Ntrain, Ntest, P, rho, R2)
+  if (patmiss == "diag") {
+    pattern <- 1-diag(P+1)
+  } else if (patmiss == "upper.tri") {
+    pattern <- (1 - upper.tri(diag(P+1)))[1:P,]
+  }
   
-  list(
-    true = dat$test$Y,
-    single_pi = pool_pi(imp1, dat$test[,-1,drop=FALSE]),
-    multiple_pi = pool_pi(impm, dat$test[,-1,drop=FALSE])
-  )
-}
+  if (miss == "train") {
+    amp <- mice::ampute(obs$train, prop = propmiss, patterns = pattern)$amp
+    miss <- dplyr::bind_rows(
+      train = amp,
+      test = obs$test,
+      .id = "set"
+    )
+  } else if (miss == "test") {
+    amp <- mice::ampute(obs$test, prop = propmiss, patterns = pattern)$amp
+    miss <- dplyr::bind_rows(
+      train = obs$train,
+      test = amp,
+      .id = "set"
+    )
+  } else if (miss == "both") {
+    miss <- mice::ampute(
+      dplyr::bind_rows(obs$train, obs$test), 
+      prop = propmiss,
+      patterns = pattern
+    )$amp
+    miss$set <- ifelse(1:nrow(miss) <= nrow(obs$train), "train", "test")
+  }
+  
+  predmat <- mice::make.predictorMatrix(miss)
+  predmat[,"set"] <- 0
 
-sim2 <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
-                propmis = 0.5, m = 10) {
-  dat <- simdat(Ntrain, Ntest, P, rho, R2)
-  amp <- mice::ampute(dat$train, prop = propmis)$amp
+  imp1 <- mice::mice(
+    miss, 
+    m = 1, 
+    maxit = 10,
+    method = "norm.predict", 
+    predictorMatrix = predmat,
+    print = FALSE,
+    ignore = ifelse(miss$set == "test", TRUE, FALSE)
+  )
   
-  imp1 <- mice::mice(amp, m = 1, method = "norm.predict", print = FALSE)
-  impm <- mice::mice(amp, m = m, method = "norm", print = FALSE)
+  impm <- mice::mice(
+    miss, 
+    m = m, 
+    maxit = 10,
+    method = "norm", 
+    predictorMatrix = predmat,
+    print = FALSE,
+    ignore = ifelse(miss$set == "test", TRUE, FALSE)
+  )
   
   list(
-    true = dat$test$Y,
-    single_pi = pool_pi(imp1, dat$test[,-1,drop=FALSE]),
-    multiple_pi = pool_pi(impm, dat$test[,-1,drop=FALSE])
+    true = obs$test$Y,
+    single_pi = pool_pi(imp1),
+    multiple_pi = pool_pi(impm)
   )
 }

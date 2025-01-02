@@ -142,3 +142,12 @@ cor(out[,2:5], out[,7])
 # R2      -0.01656663
 # propmis -0.01620952
 # m       -0.01183437
+
+
+x <- seq(-2, 2, length.out = 1000)
+y <- x^2
+
+amp <- cbind(x = x, y = y) |>
+  mice::ampute(patterns = matrix(c(1, 0), 1))
+
+plot(x, y, col = ifelse(is.na(amp$amp[,2]), "red", "black"))

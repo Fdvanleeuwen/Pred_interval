@@ -24,6 +24,15 @@ header-includes:
   - \usepackage{annotate-equations}
 ---
 
+# Potential journals
+
+\begin{itemize}
+\item JRSS A/C
+\item AISTATS
+\item Journal of Applied Statistics
+\item Scientific reports
+\end{itemize}
+
 # Intoduction
 
 \textcolor{red}{Many real-world data analysis problems are complicated by missing data. 
