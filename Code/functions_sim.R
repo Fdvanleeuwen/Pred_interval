@@ -69,6 +69,7 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
     )
   } else if (miss == "test") {
     amp <- mice::ampute(obs$test, prop = propmiss, patterns = pattern)$amp
+    amp[, "Y"] <- NA
     miss <- dplyr::bind_rows(
       train = obs$train,
       test = amp,
@@ -81,6 +82,7 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
       patterns = pattern
     )$amp
     miss$set <- ifelse(1:nrow(miss) <= nrow(obs$train), "train", "test")
+    miss$Y[miss$set == "test"] <- NA
   }
   
   predmat <- mice::make.predictorMatrix(miss)
