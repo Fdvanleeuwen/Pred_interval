@@ -1,8 +1,7 @@
 # Functions
 
 # Prediction interval for a linear model
-predfunc <- \(x, fit, alpha = 0.05) {
-  tval <- qt(1 - alpha/2, fit$df.residual)
+predfunc <- \(x, fit) {
   summfit <- summary(fit)
   sigma <- summfit$sigma
   xmat <- model.matrix(~.,x)
@@ -11,7 +10,7 @@ predfunc <- \(x, fit, alpha = 0.05) {
   return(cbind(fit = xfit, var = se^2 * sigma^2))
 }
 
-pool_pi <- \(imp, model = NULL) {
+pool_pi <- \(imp, model = NULL, alpha = 0.05) {
   impdats <- mice::complete(imp, "all")
   traindats <- lapply(impdats, \(dat) subset(dat, set == "train", select = -set))
   testdats <- lapply(impdats, \(dat) subset(dat, set == "test", select = -c(set, Y)))
@@ -30,7 +29,7 @@ pool_pi <- \(imp, model = NULL) {
         pooled$t <- pooled$ubar
         pooled$df <- fits[[1]]$df.residual
       }
-      pooled$qbar + c(0, -1, 1) * sqrt(pooled$t) * qt(0.975, pooled$df)
+      pooled$qbar + c(0, -1, 1) * sqrt(pooled$t) * qt(1 - alpha/2, pooled$df)
     }) |>
     t()
 }
@@ -57,7 +56,7 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
   if (patmiss == "diag") {
     pattern <- 1-diag(P+1)
   } else if (patmiss == "upper.tri") {
-    pattern <- (1 - upper.tri(diag(P+1)))[1:P,]
+    pattern <- (1 - upper.tri(diag(P+1)))[2:P,]
   }
   
   if (miss == "train") {
@@ -69,6 +68,7 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
     )
   } else if (miss == "test") {
     amp <- mice::ampute(obs$test, prop = propmiss, patterns = pattern)$amp
+    amp[, "Y"] <- NA
     miss <- dplyr::bind_rows(
       train = obs$train,
       test = amp,
@@ -81,6 +81,7 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
       patterns = pattern
     )$amp
     miss$set <- ifelse(1:nrow(miss) <= nrow(obs$train), "train", "test")
+    miss$Y[miss$set == "test"] <- NA
   }
   
   predmat <- mice::make.predictorMatrix(miss)
