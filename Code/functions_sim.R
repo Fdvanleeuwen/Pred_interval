@@ -66,9 +66,12 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
       test = obs$test,
       .id = "set"
     )
+    missing_count = NA
   } else if (miss == "test") {
     amp <- mice::ampute(obs$test, prop = propmiss, patterns = pattern)$amp
+    missing_count = rowSums(is.na(amp))
     amp[, "Y"] <- NA
+    
     miss <- dplyr::bind_rows(
       train = obs$train,
       test = amp,
@@ -82,6 +85,9 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
     )$amp
     miss$set <- ifelse(1:nrow(miss) <= nrow(obs$train), "train", "test")
     miss$Y[miss$set == "test"] <- NA
+    
+    # add missing indicator
+    missing_count = rowSums(is.na(miss[miss$set == "test", -c("set", "Y")]))
   }
   
   predmat <- mice::make.predictorMatrix(miss)
@@ -113,3 +119,4 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
     multiple_pi = pool_pi(impm)
   )
 }
+

@@ -7,7 +7,7 @@ library(pbapply)
 set.seed(123)
 
 out <- expand.grid(
-  sim = 1:50,
+  sim = 1:1,
   Ntrain = c(50, 100, 200),
   Ntest = c(100, 1000),
   R2 = c(0.1, 0.5),
