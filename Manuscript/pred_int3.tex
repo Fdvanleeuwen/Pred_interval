@@ -209,6 +209,8 @@ missingness is dependent on the observed data, but not on the unobserved
 data. In the MNAR case, the probability of missingness is dependent on
 the unobserved data.
 
+\textbf{Exlain the difference between norm and norm.predict}
+
 \subsection{Predicting with missing
 data}\label{predicting-with-missing-data}
 
@@ -285,15 +287,17 @@ back to the original prediction interval.
 \section{Simulation study}\label{simulation-study}
 
 In a simulation study we compare the performance of single and multiple
-imputation for prediction. We generate data from a linear regression
-model, and introduce missing values in the features. We then impute the
+imputation for prediction. Data is generated and then missing values are
+induces in the training set, test set or both. We then impute the
 missing values using single and multiple imputation, and fit a linear
-regression model to the data. We then predict the outcome for new
-observations, and calculate the prediction interval. See Appendix for
-further explanation.
+regression model to the data. The method for single imputation is linear
+regression, implemented by the \textit{norm.predict} method in mice,
+while the multiple imputation method is \textit{norm}. We then predict
+the outcome for new observations, and calculate the prediction interval.
+See the Appendix for further explanation.
 
 Our outcome measures are the coverage of the prediction interval, and
-the bias in the predictions.
+the mean squared error (MSE) of the (pooled) predictions.
 
 All code is available on
 \href{https://github.com/Fdvanleeuwen/Pred_interval}{github}.
@@ -317,18 +321,57 @@ although the problem is more severe in case of the former (Figure
 \caption{Coverage\label{fig:5}}\label{fig:unnamed-chunk-2}
 \end{figure}
 
-The bias can be seen in \ref{fig:6}.
-
 \begin{figure}
 
-{\centering \includegraphics[width=6in]{../Code/Figures/sim_bias} 
+{\centering \includegraphics[width=6in]{../Code/Figures/sim_new} 
 
 }
 
-\caption{Bias\label{fig:6}}\label{fig:unnamed-chunk-3}
+\caption{Coverage\label{fig:5a}}\label{fig:unnamed-chunk-3}
 \end{figure}
 
-\textbf{Figure showing the undercoverge by the number of missing values in the rows}
+\begin{figure}
+
+{\centering \includegraphics[width=6in]{../Code/Figures/sim2} 
+
+}
+
+\caption{Coverage\label{fig:5b}}\label{fig:unnamed-chunk-4}
+\end{figure}
+
+The MSE can be seen in \ref{fig:6}.
+
+\begin{figure}
+
+{\centering \includegraphics[width=6in]{../Code/Figures/sim_mse} 
+
+}
+
+\caption{MSE\label{fig:6}}\label{fig:unnamed-chunk-5}
+\end{figure}
+
+Figure \ref{fig:7} showing the undercoverge by the number of missing
+values in the rows:
+
+\begin{figure}
+
+{\centering \includegraphics[width=6in]{../Code/Figures/sim_cov_by_miss} 
+
+}
+
+\caption{Coverage by missing count\label{fig:7}}\label{fig:unnamed-chunk-6}
+\end{figure}
+
+alternatively:
+
+\begin{figure}
+
+{\centering \includegraphics[width=6in]{../Code/Figures/sim_cov_by_miss_line} 
+
+}
+
+\caption{Coverage by missing count\label{fig:7a}}\label{fig:unnamed-chunk-7}
+\end{figure}
 
 \section{Discussion}\label{discussion}
 
@@ -455,14 +498,32 @@ with m being the number of imputations.
 
 \subsection{Simulation setup}\label{simulation-setup}
 
-\begin{itemize}
-\item data generating mech
-\item imputation setup
-\item train/test
-\item outcomes
-\end{itemize}
+The X values are generated from a multivariate normal distribution:
 
-We use the following pattern of missing values. \textbf{explain why}
+\begin{equation*}
+    X = N(\mu, \Sigma)
+\end{equation*}
+
+with \(\mu\) being a vector of zeros and the covarience matrix
+\(\Sigma\) where all off diagional values are equal to a set value
+\(\rho\).
+
+The outcome is generated from a linear regression model:
+
+\begin{equation}
+    Y = X * B *  \sqrt{\frac{R^2}{B * \Sigma * B}} + N(0, \sqrt{1-R^2)}
+\end{equation}
+
+where \(B\) is a vector of coefficient {[}1,2,3,4,5{]}, \(R^2\) is the
+explained variance, and \(N(0, \sqrt{1-R^2})\) is the error term.
+
+The generated data is then split up in a training and test set, the
+exact devision depends on the simulation setting. The missing values are
+then introduced in the training and test set using the
+\textit{mice::ampute}. The pattern of the missing values can be seen in
+Figure \ref{fig:5}, there are no missings in Y and X1 and then there is
+a pattern to allow us to show the difference how many missing values
+there are in a row.
 
 \begin{figure}
 
@@ -470,8 +531,27 @@ We use the following pattern of missing values. \textbf{explain why}
 
 }
 
-\caption{The missingness pattern\label{fig:5}}\label{fig:unnamed-chunk-4}
+\caption{The missingness pattern\label{fig:5}}\label{fig:unnamed-chunk-8}
 \end{figure}
+
+The full simulation conditions can be seen in Table \ref{my-table1}.
+
+\begin{table}[]
+\centering
+\begin{tabular}{|ll}
+\hline
+\multicolumn{1}{|l|}{} & Conditions \\ \hline
+N Train & \multicolumn{1}{l|}{50, 100, 200} \\ \hline
+N Test & \multicolumn{1}{l|}{100, 1000} \\ \hline
+R2 & \multicolumn{1}{l|}{0.1, 0.5} \\ \hline
+Rho & \multicolumn{1}{l|}{0.1, 0.5} \\ \hline
+Proportion missing & \multicolumn{1}{l|}{0.35, 0.7} \\ \hline
+Number of imputations & \multicolumn{1}{l|}{10, 20} \\ \hline
+Place of missing & \multicolumn{1}{l|}{Train, Test, Both} \\ \hline
+\end{tabular}
+\caption{Simulation conditions}
+\label{tab:my-table1}
+\end{table}
 
 \bibliographystyle{unsrt}
 \bibliography{pred\_int.bib}

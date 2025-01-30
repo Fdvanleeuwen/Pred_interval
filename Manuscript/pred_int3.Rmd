@@ -72,12 +72,15 @@ These scenarios will be shown using an example. Let's for simplicity assume ther
 \textbf{Use the notation from Stefs book.}
 
 
-
 In the MCAR case, the probability of missingness is independent of the observed and unobserved data. In the MAR case, the probability of missingness is dependent on the observed data, but not on the unobserved data. In the MNAR case, the probability of missingness is dependent on the unobserved data.
+
+\textbf{Exlain the difference between norm and norm.predict}
 
 ## Predicting with missing data
 
 \textbf{use the notation of josse 2024}
+
+
 
 Note some methods that are used for imputation mice, softimpute, GAIN. 
 
@@ -287,9 +290,9 @@ with m being the number of imputations.
 
 The X values are generated from a multivariate normal distribution:
 
-\begin{*equation}
+\begin{equation*}
     X = N(\mu, \Sigma)
-\end{*equation}
+\end{equation*}
 
 with $\mu$ being a vector of zeros and the covarience matrix $\Sigma$ where all off diagional values are equal to a set value $\rho$.
 

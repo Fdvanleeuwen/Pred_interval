@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.26 (TeX Live 2024) (preloaded format=pdflatex 2025.1.17)  17 JAN 2025 17:29
+This is pdfTeX, Version 3.141592653-2.6-1.40.26 (TeX Live 2024) (preloaded format=pdflatex 2025.1.29)  29 JAN 2025 19:33
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -824,11 +824,11 @@ File: ts1lmr.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
 {/Users/4243579/Library/TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-ec.enc}{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-mathsy.enc}{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-ts1.enc}]
 
 [2{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-mathit.enc}{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-rm.enc}{/Users/4243579/Library/TinyTeX/texmf-dist/fonts/enc/dvips/lm/lm-mathex.enc}]
-Overfull \hbox (7.22676pt too wide) detected at line 263
+Overfull \hbox (7.22676pt too wide) detected at line 265
 [][][][][][][][][][][][][][][][][][][][][][][][][]
  []
 
-LaTeX Font Info:    Trying to load font information for T1+lmss on input line 264.
+LaTeX Font Info:    Trying to load font information for T1+lmss on input line 266.
 (/Users/4243579/Library/TinyTeX/texmf-dist/tex/latex/lm/t1lmss.fd
 File: t1lmss.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
 )
@@ -839,32 +839,64 @@ Package microtype Info: Loading generic protrusion settings for font family
 
 
 [3]
-<../Code/Figures/sim.png, id=103, 722.7pt x 433.62pt>
+<../Code/Figures/sim.png, id=104, 722.7pt x 433.62pt>
 File: ../Code/Figures/sim.png Graphic file (type png)
 <use ../Code/Figures/sim.png>
-Package pdftex.def Info: ../Code/Figures/sim.png  used on input line 313.
+Package pdftex.def Info: ../Code/Figures/sim.png  used on input line 317.
 (pdftex.def)             Requested size: 433.62pt x 260.17401pt.
-<../Code/Figures/sim_bias.png, id=106, 722.7pt x 433.62pt>
-File: ../Code/Figures/sim_bias.png Graphic file (type png)
-<use ../Code/Figures/sim_bias.png>
-Package pdftex.def Info: ../Code/Figures/sim_bias.png  used on input line 324.
+<../Code/Figures/sim_new.png, id=106, 722.7pt x 433.62pt>
+File: ../Code/Figures/sim_new.png Graphic file (type png)
+<use ../Code/Figures/sim_new.png>
+Package pdftex.def Info: ../Code/Figures/sim_new.png  used on input line 326.
+(pdftex.def)             Requested size: 433.62pt x 260.17401pt.
+<../Code/Figures/sim2.png, id=107, 722.7pt x 433.62pt>
+File: ../Code/Figures/sim2.png Graphic file (type png)
+<use ../Code/Figures/sim2.png>
+Package pdftex.def Info: ../Code/Figures/sim2.png  used on input line 335.
+(pdftex.def)             Requested size: 433.62pt x 260.17401pt.
+<../Code/Figures/sim_mse.png, id=109, 722.7pt x 433.62pt>
+File: ../Code/Figures/sim_mse.png Graphic file (type png)
+<use ../Code/Figures/sim_mse.png>
+Package pdftex.def Info: ../Code/Figures/sim_mse.png  used on input line 346.
+(pdftex.def)             Requested size: 433.62pt x 260.17401pt.
+<../Code/Figures/sim_cov_by_miss.png, id=111, 722.7pt x 433.62pt>
+File: ../Code/Figures/sim_cov_by_miss.png Graphic file (type png)
+<use ../Code/Figures/sim_cov_by_miss.png>
+Package pdftex.def Info: ../Code/Figures/sim_cov_by_miss.png  used on input line 358.
+(pdftex.def)             Requested size: 433.62pt x 260.17401pt.
+<../Code/Figures/sim_cov_by_miss_line.png, id=112, 722.7pt x 433.62pt>
+File: ../Code/Figures/sim_cov_by_miss_line.png Graphic file (type png)
+<use ../Code/Figures/sim_cov_by_miss_line.png>
+Package pdftex.def Info: ../Code/Figures/sim_cov_by_miss_line.png  used on input line 369.
 (pdftex.def)             Requested size: 433.62pt x 260.17401pt.
 
 
 [4 <../Code/Figures/sim.png>]
 
-[5 <../Code/Figures/sim_bias.png>]
-<../Code/Figures/pattern.png, id=133, 722.7pt x 433.62pt>
+[5 <../Code/Figures/sim_new.png> <../Code/Figures/sim2.png>]
+
+[6 <../Code/Figures/sim_mse.png> <../Code/Figures/sim_cov_by_miss.png>]
+
+[7 <../Code/Figures/sim_cov_by_miss_line.png>]
+<../Code/Figures/pattern.png, id=156, 722.7pt x 433.62pt>
 File: ../Code/Figures/pattern.png Graphic file (type png)
 <use ../Code/Figures/pattern.png>
-Package pdftex.def Info: ../Code/Figures/pattern.png  used on input line 469.
+Package pdftex.def Info: ../Code/Figures/pattern.png  used on input line 530.
 (pdftex.def)             Requested size: 433.62pt x 260.17401pt.
+
+LaTeX Warning: Reference `my-table1' on page 8 undefined on input line 537.
+
+
+LaTeX Warning: No positions in optional float specifier.
+               Default added (so using `tbp') on input line 539.
+
+
+
+[8]
 No file pred_int3.bbl.
 
 
-[6]
-
-[7 <../Code/Figures/pattern.png>] (./pred_int3.aux)
+[9 <../Code/Figures/pattern.png>] (./pred_int3.aux)
  ***********
 LaTeX2e <2024-11-01> patch level 1
 L3 programming layer <2024-12-25>
@@ -873,24 +905,27 @@ L3 programming layer <2024-12-25>
 LaTeX Font Warning: Some font shapes were not available, defaults substituted.
 
 
+LaTeX Warning: There were undefined references.
+
+
 LaTeX Warning: There were multiply-defined labels.
 
 Package rerunfilecheck Info: File `pred_int3.out' has not changed.
 (rerunfilecheck)             Checksum: 0E35355CB164070A768C418622163589;1826.
  ) 
 Here is how much of TeX's memory you used:
- 27169 strings out of 475178
- 534344 string characters out of 5765255
- 952907 words of memory out of 5000000
- 49504 multiletter control sequences out of 15000+600000
- 619656 words of font info for 130 fonts, out of 8000000 for 9000
+ 27249 strings out of 475178
+ 536444 string characters out of 5765255
+ 953323 words of memory out of 5000000
+ 49562 multiletter control sequences out of 15000+600000
+ 620331 words of font info for 137 fonts, out of 8000000 for 9000
  14 hyphenation exceptions out of 8191
  99i,12n,107p,1006b,753s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmbx10.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmbx12.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmbxi10.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmcsc10.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmex10.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmmi10.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmmi5.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmmi7.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmr10.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmr7.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmri10.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmss9.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmsy10.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmsy7.pfb></Users/4243579/Library/TinyTeX/texmf-dist/fonts/type1/public/lm/lmtt10.pfb>
-Output written on pred_int3.pdf (7 pages, 655676 bytes).
+Output written on pred_int3.pdf (9 pages, 1271960 bytes).
 PDF statistics:
- 239 PDF objects out of 1000 (max. 8388607)
- 189 compressed objects within 2 object streams
- 47 named destinations out of 1000 (max. 500000)
- 35468 words of extra memory for PDF output out of 35830 (max. 10000000)
+ 266 PDF objects out of 1000 (max. 8388607)
+ 205 compressed objects within 3 object streams
+ 55 named destinations out of 1000 (max. 500000)
+ 35488 words of extra memory for PDF output out of 35830 (max. 10000000)
 
