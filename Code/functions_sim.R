@@ -10,23 +10,15 @@ predfunc <- \(x, fit) {
   return(cbind(fit = xfit, var = se^2 * sigma^2))
 }
 
-pool_pi <- \(imp, miss, model = NULL, alpha = 0.05) {
+pool_pi <- \(imp, model = NULL, alpha = 0.05) {
   impdats <- mice::complete(imp, "all")
   traindats <- lapply(impdats, \(dat) subset(dat, set == "train", select = -set))
   testdats <- lapply(impdats, \(dat) subset(dat, set == "test", select = -c(set, Y)))
   
   fits <- lapply(traindats, \(dat) lm(Y~., dat))
-  
-  # check if there are multiple test sets and models, if so we need to obtain m*m predictions
-  if (miss == "train" | miss == "test"){
-    preds <- Map(predfunc, x = testdats, fit = fits)
-    len = length(impdats)
-  }
-  else{
-    grid <- expand.grid(fit = fits, x = testdats, KEEP.OUT.ATTRS = FALSE)
-    preds <- mapply(predfunc, x = grid$x, fit = grid$fit, SIMPLIFY = FALSE)
-    len = length(impdats) * length(fits)
-  }
+
+  preds <- Map(predfunc, x = testdats, fit = fits)
+  len = length(impdats)
   
   # fits <- lapply(impdats, \(dat) lm(Y ~ ., data = dat))
   # preds <- lapply(fits, \(fit) predfunc(Xtest, fit))
@@ -44,7 +36,6 @@ pool_pi <- \(imp, miss, model = NULL, alpha = 0.05) {
     t()
 }
 
-
 gendat <- function(Ntrain, Ntest, P, rho, R2) {
   V <- rho + (1-rho) * diag(P)
   b <- rep(1, P) #1:P
@@ -61,14 +52,18 @@ gendat <- function(Ntrain, Ntest, P, rho, R2) {
 sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
                 propmiss = 0.5, patmiss = "upper.tri", 
                 miss = "train", m = 10) {
-  miss_save = miss
+  
+  # Generate a dataset
   obs <- gendat(Ntrain, Ntest, P, rho, R2)
+  
+  # Obtain a missing pattern
   if (patmiss == "diag") {
     pattern <- 1-diag(P+1)
   } else if (patmiss == "upper.tri") {
     pattern <- (1 - upper.tri(diag(P+1)))[2:P,]
   }
   
+  # enduce missing values using the missing pattern
   if (miss == "train") {
     amp <- mice::ampute(obs$train, prop = propmiss, patterns = pattern)$amp
     miss <- dplyr::bind_rows(
@@ -103,9 +98,13 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
 
   }
   
+  # Make prediction matrix and ensure that set is not used as a predictor
   predmat <- mice::make.predictorMatrix(miss)
   predmat[,"set"] <- 0
-
+  
+  ## IMPUTATION
+  
+  # Single using the norm.predict method
   imp1 <- mice::mice(
     miss, 
     m = 1, 
@@ -116,6 +115,7 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
     ignore = ifelse(miss$set == "test", TRUE, FALSE)
   )
   
+  # Multiple using norm method
   impm <- mice::mice(
     miss, 
     m = m, 
@@ -126,10 +126,11 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
     ignore = ifelse(miss$set == "test", TRUE, FALSE)
   )
   
+  # Return output
   list(
     true = obs$test$Y,
-    single_pi = pool_pi(imp1, miss_save),
-    multiple_pi = pool_pi(impm, miss_save),
+    single_pi = pool_pi(imp1),
+    multiple_pi = pool_pi(impm),
     missing_count = missing_count
   )
 }
