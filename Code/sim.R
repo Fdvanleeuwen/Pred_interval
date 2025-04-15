@@ -8,14 +8,14 @@ library(dplyr)
 set.seed(123)
 
 out <- expand.grid(
-  sim = 1:500,
-  Ntrain = c(50, 100, 200, 500),
+  sim = 1:400,
+  Ntrain = c(50, 100, 200),
   Ntest = c(1000),
-  R2 = c(0.1, 0.5),
-  rho = c(0.1, 0.5),
+  R2 = c(0.5),
+  rho = c(0.5),
   propmiss = c(0.35, 0.7),
-  m = c(5, 10),
-  miss = c("train", "test", "both")
+  m = c(10),
+  miss = c("train", "test", "both", "both_sep")
 )
 
 exports <- ls()
@@ -76,7 +76,7 @@ out <- do.call(rbind, lapply(1:length(results), function(i) {
 }))
 
 # save results
-save(out, file = "Code/Results/run_02_22b_2025.Rdata")
+save(out, file = "Code/Results/run_03_11_2025_both_sep.Rdata")
 load("Code/Results/run_02_22_2025.Rdata")
 
 out |>
@@ -89,14 +89,14 @@ library(ggplot2)
 
 
 out |>
-  subset(R2 == 0.5 & m == 10 & rho == 0.5) |>
-  group_by(sim, Ntrain, Ntest, rho, propmiss, m, miss) |>
+  subset(R2 == 0.5 & m == 10 & rho == 0.5 & propmiss == 0.7) |>
+  group_by(sim, Ntrain, Ntest, miss) |>
   summarise(across(c(total_single, total_multiple), mean)) |>
   tidyr::pivot_longer(cols = c("total_single", "total_multiple"), names_to = "method", values_to = "cov") |>
   ggplot(aes(x = miss, y = cov, fill = method)) +
   geom_boxplot() +
   geom_hline(aes(yintercept = 0.95), linetype = "dashed") +
-  facet_wrap(propmiss~Ntrain) +
+  facet_wrap(~Ntrain) +
   theme_minimal() +
   scale_fill_viridis_d() 
 

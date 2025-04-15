@@ -10,8 +10,7 @@ predfunc <- \(x, fit) {
   return(cbind(fit = xfit, var = se^2 * sigma^2))
 }
 
-pool_pi <- \(imp, model = NULL, alpha = 0.05) {
-  impdats <- mice::complete(imp, "all")
+pool_pi <- \(impdats, model = NULL, alpha = 0.05) {
   traindats <- lapply(impdats, \(dat) subset(dat, set == "train", select = -set))
   testdats <- lapply(impdats, \(dat) subset(dat, set == "test", select = -c(set, Y)))
   
@@ -52,7 +51,7 @@ gendat <- function(Ntrain, Ntest, P, rho, R2) {
 sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
                 propmiss = 0.5, patmiss = "upper.tri", 
                 miss = "train", m = 10) {
-  
+  miss_ind = miss
   # Generate a dataset
   obs <- gendat(Ntrain, Ntest, P, rho, R2)
   
@@ -83,7 +82,7 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
       test = amp,
       .id = "set"
     )
-  } else if (miss == "both") {
+  } else if (miss == "both" | miss == "both_sep") {
     miss <- mice::ampute(
       dplyr::bind_rows(obs$train, obs$test), 
       prop = propmiss,
@@ -98,34 +97,94 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
 
   }
   
+  
   # Make prediction matrix and ensure that set is not used as a predictor
   predmat <- mice::make.predictorMatrix(miss)
   predmat[,"set"] <- 0
   
   ## IMPUTATION
+  if (miss_ind == "both_sep") {
+    miss_train = miss[miss$set == "train",]
+    miss_test = miss[miss$set == "test",]
+    
+    imp1a <- mice::mice(
+      miss_train, 
+      m = 1, 
+      maxit = 10,
+      method = "norm.predict", 
+      predictorMatrix = predmat,
+      print = FALSE
+    )
+    
+    imp1b <- mice::mice(
+      miss_test, 
+      m = 1, 
+      maxit = 10,
+      method = "norm.predict", 
+      predictorMatrix = predmat,
+      print = FALSE
+    )
+    
+    impma <- mice::mice(
+      miss, 
+      m = m, 
+      maxit = 10,
+      method = "norm", 
+      predictorMatrix = predmat,
+      print = FALSE
+    )
+    
+    impmb <- mice::mice(
+      miss, 
+      m = m, 
+      maxit = 10,
+      method = "norm", 
+      predictorMatrix = predmat,
+      print = FALSE
+    )
+    
+    imp1 <- lapply(1:1, function(i) {
+      train_complete <- mice::complete(imp1a, action = i)
+      test_complete <- mice::complete(imp1b, action = i)
+      rbind(train_complete, test_complete)
+    })
+    
+    impm <- lapply(1:m, function(i) {
+      train_complete <- mice::complete(impma, action = i)
+      test_complete <- mice::complete(impmb, action = i)
+      rbind(train_complete, test_complete)
+    })
+  }
   
-  # Single using the norm.predict method
-  imp1 <- mice::mice(
-    miss, 
-    m = 1, 
-    maxit = 10,
-    method = "norm.predict", 
-    predictorMatrix = predmat,
-    print = FALSE,
-    ignore = ifelse(miss$set == "test", TRUE, FALSE)
-  )
+  else{
+    # Single using the norm.predict method
+    imp1 <- mice::mice(
+      miss, 
+      m = 1, 
+      maxit = 10,
+      method = "norm.predict", 
+      predictorMatrix = predmat,
+      print = FALSE,
+      ignore = ifelse(miss$set == "test", TRUE, FALSE)
+    )
+    
+    imp1 <- mice::complete(imp1, "all")
+    
+    # Multiple using norm method
+    impm <- mice::mice(
+      miss, 
+      m = m, 
+      maxit = 10,
+      method = "norm", 
+      predictorMatrix = predmat,
+      print = FALSE,
+      ignore = ifelse(miss$set == "test", TRUE, FALSE)
+    )
+    
+    impm <- mice::complete(impm, "all")
+  }
   
-  # Multiple using norm method
-  impm <- mice::mice(
-    miss, 
-    m = m, 
-    maxit = 10,
-    method = "norm", 
-    predictorMatrix = predmat,
-    print = FALSE,
-    ignore = ifelse(miss$set == "test", TRUE, FALSE)
-  )
-  
+
   # Return output
   list(
     true = obs$test$Y,
@@ -134,3 +193,4 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
     missing_count = missing_count
   )
 }
+
