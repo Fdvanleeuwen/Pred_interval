@@ -10,12 +10,13 @@ predfunc <- \(x, fit) {
   return(cbind(fit = xfit, var = se^2 * sigma^2))
 }
 
-pool_pi <- \(impdats, model = NULL, alpha = 0.05) {
+pool_pi <- \(imp, model = NULL, alpha = 0.05) {
+  impdats <- mice::complete(imp, "all")
   traindats <- lapply(impdats, \(dat) subset(dat, set == "train", select = -set))
   testdats <- lapply(impdats, \(dat) subset(dat, set == "test", select = -c(set, Y)))
   
   fits <- lapply(traindats, \(dat) lm(Y~., dat))
-
+  
   preds <- Map(predfunc, x = testdats, fit = fits)
   len = length(impdats)
   
@@ -41,7 +42,7 @@ gendat <- function(Ntrain, Ntest, P, rho, R2) {
   
   X <- matrix(rnorm((Ntrain+Ntest) * P), nrow = Ntrain + Ntest) %*% chol(V)
   Y <- X %*% b * c(sqrt(R2 / b %*% V %*% b)) + rnorm(Ntrain + Ntest, sd = sqrt(1-R2))
-
+  
   list(
     train = data.frame(Y = Y[1:Ntrain,], X = X[1:Ntrain,]),
     test = data.frame(Y = Y[(Ntrain+1):(Ntrain+Ntest),], X = X[(Ntrain+1):(Ntrain+Ntest),])
@@ -50,10 +51,16 @@ gendat <- function(Ntrain, Ntest, P, rho, R2) {
 
 sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
                 propmiss = 0.5, patmiss = "upper.tri", 
-                miss = "train", m = 10) {
+                miss = "train", m = 10, congenial = T,
+                mar_type = ("X and Y")) {
+  
   miss_ind = miss
   # Generate a dataset
   obs <- gendat(Ntrain, Ntest, P, rho, R2)
+  
+  # store the data for easy use later
+  train = obs$train
+  test = obs$test
   
   # Obtain a missing pattern
   if (patmiss == "diag") {
@@ -61,30 +68,68 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
   } else if (patmiss == "upper.tri") {
     pattern <- (1 - upper.tri(diag(P+1)))[2:P,]
   }
+  # obtain a random pattern for the missing values
+  else if (patmiss == "random") {
+    # Generate all combinations of 0 and 1 for P predictors
+    pattern <- expand.grid(replicate(P, c(0, 1), simplify = FALSE))
+    
+    # Add a column Y as the first column and set it to always 1 (i.e., always observed)
+    pattern <- cbind(Y = 1, pattern)
+    
+    # Filter out rows with all 1s or only 1 (i.e., only Y is 1)
+    pattern <- pattern[rowSums(pattern) != 1 & rowSums(pattern) != (P + 1), ]
+    
+    # Sample P patterns (or fewer if not enough rows available)
+    
+    pattern <- pattern[sample(nrow(pattern), min(P, nrow(pattern))), ]
+    
+    # Convert to matrix
+    pattern <- as.matrix(pattern)
+  }
+  
+  # make sure that Y is not in the data used to induce the missing values
+  if (mar_type == "Only X"){
+    pattern = pattern[,2:(P+1)]
+    train = train[,2:(P+1)]
+    test = test[,2:(P+1)]
+  }
   
   # enduce missing values using the missing pattern
   if (miss == "train") {
-    amp <- mice::ampute(obs$train, prop = propmiss, patterns = pattern)$amp
+    amp <- mice::ampute(train, prop = propmiss, patterns = pattern)$amp
     miss <- dplyr::bind_rows(
       train = amp,
-      test = obs$test,
+      test = test,
       .id = "set"
     )
-    missing_count = rep(0, nrow(obs$test))
+    # add counter for the number of missing values
+    missing_count = rep(0, nrow(test))
+    
+    # add Y back 
+    if (mar_type == "Only X"){
+      miss$Y = c(obs$train$Y, obs$test$Y)
+    }
     
   } else if (miss == "test") {
-    amp <- mice::ampute(obs$test, prop = propmiss, patterns = pattern)$amp
+    amp <- mice::ampute(test, prop = propmiss, patterns = pattern)$amp
     missing_count = rowSums(is.na(amp))
-    amp[, "Y"] <- NA
     
     miss <- dplyr::bind_rows(
       train = obs$train,
       test = amp,
       .id = "set"
     )
-  } else if (miss == "both" | miss == "both_sep") {
+    
+    # add Y back 
+    if (mar_type == "Only X"){
+      miss$Y = c(obs$train$Y, obs$test$Y)
+    }
+    
+    miss$Y[miss$set == "test"] <- NA
+    
+  } else if (miss == "both") {
     miss <- mice::ampute(
-      dplyr::bind_rows(obs$train, obs$test), 
+      dplyr::bind_rows(train, test), 
       prop = propmiss,
       patterns = pattern
     )$amp
@@ -93,98 +138,48 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
     # add missing indicator
     missing_count = rowSums(is.na(miss[miss$set == "test", ]))
     
+    # add Y back 
+    if (mar_type == "Only X"){
+      miss$Y = c(obs$train$Y, obs$test$Y)
+    }
+    
     miss$Y[miss$set == "test"] <- NA
-
+    
   }
-  
   
   # Make prediction matrix and ensure that set is not used as a predictor
   predmat <- mice::make.predictorMatrix(miss)
   predmat[,"set"] <- 0
   
   ## IMPUTATION
-  if (miss_ind == "both_sep") {
-    miss_train = miss[miss$set == "train",]
-    miss_test = miss[miss$set == "test",]
-    
-    imp1a <- mice::mice(
-      miss_train, 
-      m = 1, 
-      maxit = 10,
-      method = "norm.predict", 
-      predictorMatrix = predmat,
-      print = FALSE
-    )
-    
-    imp1b <- mice::mice(
-      miss_test, 
-      m = 1, 
-      maxit = 10,
-      method = "norm.predict", 
-      predictorMatrix = predmat,
-      print = FALSE
-    )
-    
-    impma <- mice::mice(
-      miss, 
-      m = m, 
-      maxit = 10,
-      method = "norm", 
-      predictorMatrix = predmat,
-      print = FALSE
-    )
-    
-    impmb <- mice::mice(
-      miss, 
-      m = m, 
-      maxit = 10,
-      method = "norm", 
-      predictorMatrix = predmat,
-      print = FALSE
-    )
-    
-    imp1 <- lapply(1:1, function(i) {
-      train_complete <- mice::complete(imp1a, action = i)
-      test_complete <- mice::complete(imp1b, action = i)
-      rbind(train_complete, test_complete)
-    })
-    
-    impm <- lapply(1:m, function(i) {
-      train_complete <- mice::complete(impma, action = i)
-      test_complete <- mice::complete(impmb, action = i)
-      rbind(train_complete, test_complete)
-    })
+  
+  if (congenial == F){
+    # add sim with Y not in Imputation model
+    predmat[,"Y"] <- 0
   }
   
-  else{
-    # Single using the norm.predict method
-    imp1 <- mice::mice(
-      miss, 
-      m = 1, 
-      maxit = 10,
-      method = "norm.predict", 
-      predictorMatrix = predmat,
-      print = FALSE,
-      ignore = ifelse(miss$set == "test", TRUE, FALSE)
-    )
-    
-    imp1 <- mice::complete(imp1, "all")
-    
-    # Multiple using norm method
-    impm <- mice::mice(
-      miss, 
-      m = m, 
-      maxit = 10,
-      method = "norm", 
-      predictorMatrix = predmat,
-      print = FALSE,
-      ignore = ifelse(miss$set == "test", TRUE, FALSE)
-    )
-    
-    impm <- mice::complete(impm, "all")
-  }
+  # Single using the norm.predict method
+  imp1 <- mice::mice(
+    miss, 
+    m = 1, 
+    maxit = 10,
+    method = "norm.predict", 
+    predictorMatrix = predmat,
+    print = FALSE,
+    ignore = ifelse(miss$set == "test", TRUE, FALSE)
+  )
   
-
+  # Multiple using norm method
+  impm <- mice::mice(
+    miss, 
+    m = m, 
+    maxit = 10,
+    method = "norm", 
+    predictorMatrix = predmat,
+    print = FALSE,
+    ignore = ifelse(miss$set == "test", TRUE, FALSE)
+  )
+  
   # Return output
   list(
     true = obs$test$Y,
