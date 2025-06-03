@@ -1,0 +1,541 @@
+---
+title: "Untitled"
+author: "Florian van Leeuwen"
+date: "2025-05-09"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Undercoverge with different values of missing data
+
+```{r}
+library(tidyverse)
+```
+
+### Generate some data
+
+```{r}
+# generate some data
+set.seed(123)
+rho = 0.5
+P = 5
+b = rep(1,5)
+Ntrain = 100
+Ntest = 100000
+R2 = 0.5
+
+V <- rho + (1-rho) * diag(P)
+b <- rep(1, P) #1:P
+
+X <- matrix(rnorm((Ntrain+Ntest) * P), nrow = Ntrain + Ntest) %*% chol(V)
+Y <- X %*% b * c(sqrt(R2 / b %*% V %*% b)) + rnorm(Ntrain + Ntest, sd = sqrt(1-R2))
+
+train = data.frame(Y = Y[1:Ntrain,], X = X[1:Ntrain,])
+test = data.frame(Y = Y[(Ntrain+1):(Ntrain+Ntest),], X = X[(Ntrain+1):(Ntrain+Ntest),])
+
+# params scales
+b_scale = b * c(sqrt(R2 / b %*% V %*% b))
+```
+
+
+### Induce missing values
+
+```{r}
+pattern <- (1 - upper.tri(diag(P+1)))[2:P,]
+propmiss = 0.35
+pattern <- 1 - upper.tri(diag(P+1))
+t(pattern)
+
+miss <- mice::ampute(
+  dplyr::bind_rows(train, test), 
+  prop = propmiss,
+  patterns = t(pattern),
+  mech = "MAR",
+  )$amp
+
+ggmice::plot_pattern(miss)
+
+miss$set <- ifelse(1:nrow(miss) <= nrow(train), "train", "test")
+    
+miss$Y[miss$set == "test"] <- NA
+
+pred_mat = mice::make.predictorMatrix(miss)
+pred_mat
+
+pred_mat[,"Y"] <- 0
+pred_mat
+```
+
+```{r}
+# add missing indicator
+missing_count = rowSums(is.na(miss[miss$set == "test", ]))
+
+miss %>% 
+  filter(set == "test") %>% 
+  mutate(missing_count = missing_count -1 )
+```
+
+
+### Impute
+
+```{r}
+# obtain imp matrix, and set set to zero
+predmat <- mice::make.predictorMatrix(miss)
+predmat[,"set"] <- 0
+ 
+imp1 <- mice::mice(
+   miss, 
+    m = 1, 
+    maxit = 10,
+    method = "norm.predict", 
+    predictorMatrix = predmat,
+    print = FALSE,
+    ignore = ifelse(miss$set == "test", TRUE, FALSE),
+    seed = 123
+    )
+
+# Multiple using norm method
+impm <- mice::mice(
+      miss, 
+      m = 10, 
+      maxit = 10,
+      method = "norm", 
+      predictorMatrix = predmat,
+      print = FALSE,
+      ignore = ifelse(miss$set == "test", TRUE, FALSE),
+      seed = 123
+    )
+
+# now run without Y in imp method
+predmat[,"Y"] <- 0
+
+imp1_b <- mice::mice(
+   miss, 
+    m = 1, 
+    maxit = 10,
+    method = "norm.predict", 
+    predictorMatrix = predmat,
+    print = FALSE,
+    ignore = ifelse(miss$set == "test", TRUE, FALSE),
+    seed = 123
+    )
+
+impm_b <- mice::mice(
+      miss, 
+      m = 10, 
+      maxit = 10,
+      method = "norm", 
+      predictorMatrix = predmat,
+      print = FALSE,
+      ignore = ifelse(miss$set == "test", TRUE, FALSE),
+      seed = 123
+    )
+
+# obtain imputations 
+imp1_out <- mice::complete(imp1, "all")
+imp1_b_out <- mice::complete(imp1_b, "all")
+impm_out <- mice::complete(impm, "all")
+impm_b_out <- mice::complete(impm_b, "all")
+
+cor(imp1_out$`1`[,2:6])
+cor(imp1_b_out$`1`[,2:6])
+
+cor(impm_out$`1`[,2:6])
+cor(impm_b_out$`1`[,2:6])
+```
+
+### Pool predictions
+
+```{r}
+# function to pool the predicitons
+pool_pi <- \(impdats, model = NULL, alpha = 0.05) {
+  traindats <- lapply(impdats, \(dat) subset(dat, set == "train", select = -set))
+  testdats <- lapply(impdats, \(dat) subset(dat, set == "test", select = -c(set, Y)))
+  
+  fits <- lapply(traindats, \(dat) lm(Y~., dat))
+
+  preds <- Map(predfunc, x = testdats, fit = fits)
+  len = length(impdats)
+  
+  # fits <- lapply(impdats, \(dat) lm(Y ~ ., data = dat))
+  # preds <- lapply(fits, \(fit) predfunc(Xtest, fit))
+  
+  out = unlist(preds) |>
+    array(dim = c(nrow(testdats[[1]]), 2, len)) |>
+    apply(1, \(x) {
+      pooled <- mice::pool.scalar(Q = x[1,], U = x[2,])
+      if (is.na(pooled$b)) {
+        pooled$t <- pooled$ubar
+        pooled$df <- fits[[1]]$df.residual
+      }
+      pooled$qbar + c(0, -1, 1) * sqrt(pooled$t) * qt(1 - alpha/2, pooled$df)
+    }) |>
+    t()
+  
+  return(list(preds = out, fits = fits))
+}
+```
+
+```{r}
+# calculate the pooled predictions
+res_single = pool_pi(imp1_out)
+res_multiple = pool_pi(impm_out)
+res_single_b = pool_pi(imp1_b_out)
+res_multiple_b = pool_pi(impm_b_out)
+```
+
+### Evaluate methods
+```{r}
+outcome_PI <- function(res, Y, miss_ind, method){
+  squared_error = ((res[,1] - Y)^2)
+  bias = (res[,1] - Y)
+  cov = res[,2] <= Y & Y <= res[,3]
+  width= abs(res[,3] - res[,2])
+  data.frame(error = squared_error,
+             bias = bias,
+             coverage = cov,
+             PI_width = width,
+             missing_ind = miss_ind,
+             method = method)
+}
+
+# obtain outcome metrics
+single_out = outcome_PI(res_single$preds, test$Y, (missing_count -1), "single")
+multiple_out = outcome_PI(res_multiple$preds, test$Y, (missing_count -1), "multiple")
+single_out_b = outcome_PI(res_single_b$preds, test$Y, (missing_count -1), "single (no Y in imp)")
+multiple_out_b = outcome_PI(res_multiple_b$preds, test$Y, (missing_count -1), "multiple (no Y in imp)")
+```
+
+```{r}
+# bias in the parameters
+bias_params <- function(fit, b){
+  coefs = summary(fit)$coefficients[,1]
+  bias = c(0, b) - coefs 
+  out = data.frame(bias = bias)
+  out$param = rownames(out)
+  return(out)
+}
+
+outcome_params <- function(fits, b, method){
+  # calculate the bias by the fits
+  bias = lapply(fits, \(fit) bias_params(fit, b))
+  do.call(rbind, bias) |>
+    mutate(iter = rep(seq(1:(length(b)+1)), length(fits)),
+           method = rep(rep(method, length(b)+1), length(fits))) 
+}
+
+# 
+single_out_fits = outcome_params(res_single$fits, b_scale,"single")
+multiple_out_fits = outcome_params(res_multiple$fits, b_scale, "multiple")
+single_out_b_fits = outcome_params(res_single_b$fits, b_scale, "single (no Y in imp)")
+multiple_out_b_fits = outcome_params(res_multiple_b$fits,  b_scale,"multiple (no Y in imp)")
+
+
+rbind(single_out_fits, multiple_out_fits, single_out_b_fits, multiple_out_b_fits) %>% 
+  ggplot(aes(x = method, y = bias)) +
+  geom_point() +
+  facet_wrap(~param) +
+  theme_bw() +
+  theme(axis.text.x = element_text(angle = 90)) 
+```
+
+
+```{r}
+# coverage
+rbind(single_out, multiple_out, single_out_b, multiple_out_b) %>% 
+  group_by(method, missing_ind) %>% 
+  summarise(cov = mean(coverage),
+            mse = mean(error)) %>% 
+  ggplot(aes(x = missing_ind, y = cov)) +
+  geom_point() +
+  facet_wrap(~method) +
+  theme_bw()
+```
+
+Why is the undercoverage so bad for the single imputation observations with no missing values? 
+
+$$
+ \hat{y}_{new} \pm t_{\alpha/2, n-k-1} \sqrt{ \hat{s}^2 * (1 + x^T_{new}(X^TX)^{-1}x_{new})}
+$$
+
+The only differences are $\hat{y}_{new}$ and $x^T_{new}$. 
+
+```{r}
+# PI width
+rbind(single_out, multiple_out, single_out_b, multiple_out_b) %>% 
+  group_by(method, missing_ind) %>% 
+  summarise(width = mean(PI_width)) %>% 
+  ggplot(aes(x = missing_ind, y = width)) +
+  geom_point() +
+  facet_wrap(~method) +
+  theme_bw()
+```
+
+The width of the rows with no missings is the largest, so that cannot be the problem. It has to be in $\hat{y}_{new}$. 
+
+```{r}
+# mse
+rbind(single_out, multiple_out, single_out_b, multiple_out_b) %>% 
+  group_by(method, missing_ind) %>% 
+  summarise(cov = mean(coverage),
+            mse = mean(error)) %>% 
+  ggplot(aes(x = missing_ind, y = mse)) +
+  geom_point() +
+  facet_wrap(~method) +
+  theme_bw()
+
+# bias
+rbind(single_out, multiple_out, single_out_b, multiple_out_b) %>% 
+  group_by(method, missing_ind) %>% 
+  summarise(bias = mean(bias),
+            mse = mean(error)) %>% 
+  ggplot(aes(x = missing_ind, y = bias)) +
+  geom_point() +
+  facet_wrap(~method) +
+  theme_bw()
+
+rbind(single_out, multiple_out, single_out_b, multiple_out_b) %>% 
+  group_by(method, missing_ind) %>% 
+  summarise(bias = mean(bias),
+            mse = mean(error)) 
+```
+
+So predicted values have a larger bias when there are no missing values in the test set, given that the model is trained on data with missing values. Let's see show this looks if there are no missings in the training set
+
+* parameters pred modellen bekijken
+* Y niet meenemen voor single imp model
+
+### Extra
+
+Visualize the problem:
+
+```{r}
+library(mice)
+n= 100
+X = MASS::mvrnorm(n = n, mu = c(0,0), Sigma = matrix(c(1,0.5,0.5,1), nrow = 2))
+Y = X  %*% c(1,2) + rnorm(n, 0,1)
+ind_miss <- sample(1:n, 50)  # sample 50 valid indices
+X[ind_miss, 2] <- NA  # set those values to NA
+df_miss = data.frame(x1 = X[,1], x2 = X[,2])
+
+imp1= mice(df_miss,
+     method = "norm.predict",
+     m = 1)
+
+imp2 = mice(df_miss,
+     method = "norm", m = 1)
+
+comp1 = complete(imp1)
+comp2 = complete(imp2)
+
+df1 = data.frame(comp1)
+df1$miss = ifelse(is.na(df_miss$x2), "imp", "obs")
+df1$method = "Regression"
+
+df2 = data.frame(comp2)
+df2$miss = ifelse(is.na(df_miss$x2), "imp", "obs")
+df2$method = "Regression + error"
+
+rbind(df1, df2) %>% 
+  ggplot(aes(x1, x2, color = miss)) +
+  geom_point() +
+  theme_minimal() +
+  facet_wrap(~method) +
+  theme(legend.position = "bottom") +
+  labs(color = "Type of data")
+```
+```{r}
+#persp(x, y, z)
+```
+
+```{r}
+# add regression line
+
+rbind(df1, df2) |>
+  mutate(y = rep(Y,2)) %>% 
+  ggplot(aes(y, x2, color = miss)) +
+  geom_point(alpha = 0.5) +
+  stat_smooth(method = "lm", 
+              formula = y ~ x) +
+  theme_minimal() +
+  facet_wrap(~method) +
+  theme(legend.position = "bottom") +
+  labs(color = "x1")
+
+rbind(df1, df2) |>
+  mutate(y = rep(Y,2)) %>% 
+  ggplot(aes(y, x2, color = x1)) +
+  geom_point(alpha = 0.5) +
+  stat_smooth(method = "lm", 
+              formula = y ~ x) +
+  theme_minimal() +
+  facet_wrap(~method+miss) +
+  theme(legend.position = "bottom") +
+  labs(color = "x1")
+```
+
+```{r}
+df_test_1 = data.frame(Y = Y, X = comp1, miss = ifelse(is.na(df_miss$x2), "imp", "obs"))
+
+df_test_2 = data.frame(Y = Y, X = comp2, miss = ifelse(is.na(df_miss$x2), "imp", "obs"))
+
+
+# now train a prediction model
+m1 = lm(Y ~ X.x1 + X.x2, df_test_1)
+m2 = lm(Y ~ X.x1 + X.x2, df_test_2)
+m3 =  lm(Y ~ X.x1 + X.x2, df_test_1[df_test_1$miss == "imp",])
+m4 =  lm(Y ~ X.x1 + X.x2, df_test_1[df_test_1$miss == "obs",])
+
+summary(m1)
+summary(m2)
+summary(m3)
+summary(m4)
+
+# we see that the predictor with missing data obtains a much higher coefficient with norm
+preds_1 = predict(m1)
+preds_2 = predict(m2)
+
+df1$pred = preds_1
+df2$pred = preds_2
+
+rbind(df1, df2) %>% 
+  ggplot(aes(x1, x2, shape = miss, color = pred)) +
+  geom_point() +
+  theme_minimal() +
+  facet_wrap(~method) +
+  theme(legend.position = "bottom") +
+  labs(color = "pred value") 
+
+data.frame(preds = c(preds_1, preds_2),
+           obs = c(Y, Y),
+           method = c(rep("Regression", 100), rep("Regression + error", 100)),
+           miss = rep(ifelse(is.na(df_miss$x2), "imp", "obs"), 2),
+           x2 = rep(df1$x2,2)) %>% 
+  ggplot(aes(x = preds, y = obs, shape = miss, color = x2)) +
+  geom_point() +
+  theme_minimal() +
+  facet_wrap(~method) +
+  theme(legend.position = "bottom") +
+  labs(color = "x2", x = "Y_hat", y = "Y")
+
+data.frame(preds = c(preds_1, preds_2),
+           obs = c(Y, Y),
+           method = c(rep("Regression", 100), rep("Regression + error", 100)),
+           miss = rep(ifelse(is.na(df_miss$x2), "imp", "obs"), 2),
+           x2 = rep(df1$x2,2)) %>% 
+  filter(method == "Regression") %>% 
+  ggplot(aes(x = preds, y = obs, color = x2)) +
+  geom_point() +
+  theme_minimal() +
+  facet_wrap(~miss) +
+  theme(legend.position = "bottom") +
+  labs(color = "x2", x = "Y_hat", y = "Y")
+
+
+data.frame(preds = c(preds_1, preds_2),
+           obs = c(Y, Y),
+           method = c(rep("Regression", 100), rep("Regression + error", 100)),
+           miss = rep(ifelse(is.na(df_miss$x2), "imp", "obs"), 2)) %>% 
+  mutate(bias = obs-preds,
+         mse = (obs-preds)^2) %>% 
+  group_by(method, miss) %>% 
+  summarise(mean_bias = mean(bias),
+            mean_mse = mean(mse))
+```
+
+
+
+
+
+If a row has missings the data is cramped in to the line with norm.predict. That influences the covarience matrix and thus we obtain a PI that is to narrow. But it also affacts the coefficients, but how? 
+
+
+### Only missing in test
+
+```{r}
+miss <- mice::ampute(
+  test, 
+  prop = propmiss,
+  patterns = pattern
+  )$amp
+
+miss = bind_rows(train, miss)
+
+miss$set <- ifelse(1:nrow(miss) <= nrow(train), "train", "test")
+    
+miss$Y[miss$set == "test"] <- NA
+
+# add missing indicator
+missing_count = rowSums(is.na(miss[miss$set == "test", ]))
+
+predmat <- mice::make.predictorMatrix(miss)
+predmat[,"set"] <- 0
+ 
+imp1 <- mice::mice(
+   miss, 
+    m = 1, 
+    maxit = 10,
+    method = "norm.predict", 
+    predictorMatrix = predmat,
+    print = FALSE,
+    ignore = ifelse(miss$set == "test", TRUE, FALSE),
+    seed = 123
+    )
+
+# Multiple using norm method
+impm <- mice::mice(
+      miss, 
+      m = 10, 
+      maxit = 10,
+      method = "norm", 
+      predictorMatrix = predmat,
+      print = FALSE,
+      ignore = ifelse(miss$set == "test", TRUE, FALSE),
+      seed = 123
+    )
+
+# obtain imputations 
+imp1_out <- mice::complete(imp1, "all")
+impm_out <- mice::complete(impm, "all")
+
+# pool predictions
+res_single = pool_pi(imp1_out)
+res_multiple = pool_pi(impm_out)
+
+single_out = outcome_PI(res_single, test$Y, missing_count, "single")
+multiple_out = outcome_PI(res_multiple, test$Y, missing_count, "multiple")
+
+# coverage
+rbind(single_out, multiple_out) %>% 
+  group_by(method, missing_ind) %>% 
+  summarise(cov = mean(coverage),
+            mse = mean(error)) %>% 
+  ggplot(aes(x = missing_ind, y = cov)) +
+  geom_point() +
+  facet_wrap(~method) +
+  theme_bw()
+
+# PI width
+rbind(single_out, multiple_out) %>% 
+  group_by(method, missing_ind) %>% 
+  summarise(width = mean(PI_width),
+            mse = mean(error)) %>% 
+  ggplot(aes(x = missing_ind, y = width)) +
+  geom_point() +
+  facet_wrap(~method) +
+  theme_bw()
+
+# mse
+rbind(single_out, multiple_out) %>% 
+  group_by(method, missing_ind) %>% 
+  summarise(cov = mean(coverage),
+            mse = mean(error)) %>% 
+  ggplot(aes(x = missing_ind, y = mse)) +
+  geom_point() +
+  facet_wrap(~method) +
+  theme_bw()
+```
+

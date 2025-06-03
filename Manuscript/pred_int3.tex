@@ -1,0 +1,723 @@
+\documentclass{article}
+
+\usepackage{arxiv}
+
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{lmodern}        % https://github.com/rstudio/rticles/issues/343
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage{graphicx}
+
+\title{Computing prediction intervals with missing data: the
+overconfident side of single imputation}
+
+\author{
+    Florian \& Thom \& Gerko \& Stef
+   \\
+    Department of Methods and Statistics \\
+    Utrecht University \\
+  Xxx \\
+  \texttt{\href{mailto:f.d.vanleeuwen@uu.nl}{\nolinkurl{f.d.vanleeuwen@uu.nl}}} \\
+  }
+
+
+% tightlist command for lists without linebreak
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+
+
+% Pandoc citation processing
+%From Pandoc 3.1.8
+% definitions for citeproc citations
+\NewDocumentCommand\citeproctext{}{}
+\NewDocumentCommand\citeproc{mm}{%
+  \begingroup\def\citeproctext{#2}\cite{#1}\endgroup}
+\makeatletter
+ % allow citations to break across lines
+ \let\@cite@ofmt\@firstofone
+ % avoid brackets around text for \cite:
+ \def\@biblabel#1{}
+ \def\@cite#1#2{{#1\if@tempswa , #2\fi}}
+\makeatother
+\newlength{\cslhangindent}
+\setlength{\cslhangindent}{1.5em}
+\newlength{\csllabelwidth}
+\setlength{\csllabelwidth}{3em}
+\newenvironment{CSLReferences}[2] % #1 hanging-indent, #2 entry-spacing
+ {\begin{list}{}{%
+  \setlength{\itemindent}{0pt}
+  \setlength{\leftmargin}{0pt}
+  \setlength{\parsep}{0pt}
+  % turn on hanging indent if param 1 is 1
+  \ifodd #1
+   \setlength{\leftmargin}{\cslhangindent}
+   \setlength{\itemindent}{-1\cslhangindent}
+  \fi
+  % set entry spacing
+  \setlength{\itemsep}{#2\baselineskip}}}
+ {\end{list}}
+\usepackage{calc}
+\newcommand{\CSLBlock}[1]{#1\hfill\break}
+\newcommand{\CSLLeftMargin}[1]{\parbox[t]{\csllabelwidth}{#1}}
+\newcommand{\CSLRightInline}[1]{\parbox[t]{\linewidth - \csllabelwidth}{#1}\break}
+\newcommand{\CSLIndent}[1]{\hspace{\cslhangindent}#1}
+
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{annotate-equations}
+\begin{document}
+\maketitle
+
+
+\begin{abstract}
+Enter the text of your abstract here.
+\end{abstract}
+
+\keywords{
+    Missing data
+   \and
+    Imputation
+   \and
+    Prediction interval
+   \and
+    Uncertainty propagation
+  }
+
+\section{Potential journals}\label{potential-journals}
+
+\begin{itemize}
+\item JRSS A/C
+\item AISTATS
+\item Journal of Applied Statistics
+\item Scientific reports
+\end{itemize}
+
+\section{Intoduction}\label{intoduction}
+
+The development and application of prediction models (supervised
+learning) is complicated by missing data, as most analysis techniques do
+not readily allow for incorporating missing values (Navarro et al.
+2023). Consequently, model parameters cannot be estimated, and
+predictions cannot be calculated. Ad-hoc fixes to deal with missing
+data, such as listwise deletion or mean imputation, work only under
+limited circumstances, such as MCAR, which are unlikely to hold in
+practice. A more principled approach dealing with missing data is
+multiple imputation (MI). Many studies confirmed that MI allows one to
+obtain unbiased and efficient estimates of model parameters under fairly
+general conditions. Practitioners in prediction commonly conceive single
+imputation to be sufficient, at it is unbiased (Little 1992). In the few
+studies that investigate the performance of imputation methods on
+prediction the main outcome criteria is often the point estimate (Sisk
+et al. 2023; Deforth, Heinze, and Held 2024; Yoon, Jordon, and Schaar
+2018). However, it is then unclear if the uncertainty is also correctly
+estimates.
+
+Uncertainty estimating has seen a surge in popularity in recent times,
+partly due to the ability to obtain better understandable predictions
+with large ``black box'' models (Abdar et al. 2021). A way to quantify
+the uncertainty around a prediction is though the prediction interval
+which can be essential for decision-making, as they provide a range of
+plausible values for the outcome.
+
+It can be expected that the width of the prediction interval is
+influence by the presences of missing data. If the missing value is
+simply replaced by a point estimate, then the prediction model will be
+overconfident, as the uncertainty around the missing value is not taken
+into account; the prediction model would treat the imputed value as if
+it were observed. This is obviously a mistake, unless we are in the
+unlikely scenario were we can make perfect imputations.
+
+The prediction intervals needs to be adjusted to account for the
+uncertainty in the imputed values. Such adjustment can be made using the
+conformal prediction framework. There the prediction intervals are
+empirically widened based on some calibration set (Shafer and Vovk 2008;
+Zaffran et al. 2023). However, this approach is depends on the
+calibration set and thus required a lot of data.
+
+In this paper, we first show that using single imputation leads to
+prediction intervals that are too narrow. MI can solve the issue, by
+using Rubin's rules to pool the prediction intervals. The proposed
+method does not depend on a calibration set, and hold for missing values
+in the training and test data. The uncertainty is correctly estimated
+for a different percentage of missing values, the more missing values
+the wider the prediction interval. We illustrate the method with a
+simulation study.
+
+\section{Problem setting}\label{problem-setting}
+
+We consider the prediction setting, where we have an outcome
+\(Y = (Y_1, \dots, Y_n)\) and features \(X = (X_1, X_2, ..., X_n)\). To
+enhance clarity, we focus on the linear regression setting, where
+\(Y_i|X_i \stackrel{\text{i.i.d.}}{\sim}\mathcal{N}(X_i^T\beta, \sigma^2)\),
+where interest is in predicting \(Y\) based on \(X\).
+
+To obtain a prediction model, we need to estimate a function between the
+features and the outcome. In linear regression the function has the
+following form:
+
+\begin{equation}
+Y = X\beta + \epsilon,
+\end{equation}
+
+where \(\epsilon \sim \mathcal{N}(0, \sigma^2)\) is the error term, and
+the intercept is left out for simplification. The model parameters
+\(\beta\) and \(\sigma^2\) are estimated by maximum likelihood
+estimation which is equal to minimizing the mean squared error loss
+function. To obtain a prediction for a new observation \(X_\text{new}\),
+we calculate \(\hat{Y}_\text{new} = X_\text{new}^T\hat{\beta}\), where
+\(\hat{\beta}\) is the estimated parameter vector. In the rest of the
+paper we denote the data that is used to train the model as the training
+data, and the data that is used to make new predictions as test data.
+
+To quantify the uncertainty around the prediction, we can use a
+prediction interval. It show how certain we are about individuals
+predictions. In contrast to a confidence intervals, which merely
+reflects our beliefs around the mean of the predictions. For linear
+regression, the prediction interval can be obtain using (Neter et al.
+1996):
+
+\begin{equation}
+ \hat{y}_{new} \pm t_{\alpha/2, n-k-1} \sqrt{ \hat{\sigma}^2 * (1 + x^T_{new}(X^TX)^{-1}x_{new})}
+\end{equation}
+
+Where \(\alpha\) is often set to 0.05 to obtain a 95\% prediction
+interval. The derivation of this equation can be found in the appendix.
+
+\subsection{Missing data}\label{missing-data}
+
+Missing data can have many causes, such as non-response, measurement
+error, or data entry errors. The missing data mechanism can be
+classified into three categories: missing completely at random (MCAR),
+missing at random (MAR), and missing not at random (MNAR) (Van Buuren
+2018).
+
+These scenarios will be shown using an example. Let's for simplicity
+assume there is only missing data in the features (\(X\)), leaving us
+with \$X = (X\_\{obs\}, X\_\{mis\}). A variable R indicates if a value
+is missing (0) or observed (1). Data are MCAR if the probability of a
+missing value does not depend on the observed or unobserved data:
+
+\begin{equation}
+ Pr(R = 0 |X_{obs}, X_{mis}, \phi) = Pr(R = 0 | \phi) 
+\end{equation}
+
+where \(\phi\) is the overall probability of being missing. The
+missingness thus only depends on \(\phi\) and not the data \(X\). This
+assumption can be loosend by stating that the missingness also depends
+on the observed data, the MAR scenario:
+
+\begin{equation}
+ Pr(R = 0 |X_{obs}, X_{mis}, \phi) = Pr(R = 0 | X_{obs}, \phi) 
+\end{equation}
+
+In practice the assumption that all data is observed that is connected
+to the missingness mechanism still might be to strict. One can image
+that there are unobserved variables that influence if we observe the
+data. In that case we have a MNAR scenario:
+
+\begin{equation}
+ Pr(R = 0 |X_{obs}, X_{mis}, \phi) = Pr(R = 0 | X_{obs}, X_{mis}, \phi) 
+\end{equation}
+
+Often in scientific research, the goal is to learn something, a estimand
+\(Q\), about a population. As we don't have the entire population
+parameter, a estimate is used (\(\hat{Q}\)), which should be unbiased
+and confidence valid (Rubin 1996). To incidate our certainity about our
+estimate, given the missing data, the following postrior distribution
+can be used:
+
+\begin{equation}
+ P(Q|Y_{obs}) = \int P(Q | Y_{obs}, Y_{mis}) * P(Y_{mis} | Y_{obs}) d Y_{mis}
+\end{equation}
+
+``Here, \(P(Q|Y_{obs})\) is the posterior distribution of \(Q\) given
+the observed data \(Y_{obs}\). This is the distribution that we would
+like to know. \$P(Q \textbar{} Y\_\{obs\}, Y\_\{mis\}) \$ is the
+posterior distribution of \(Q\) in the hypothetically complete data, and
+\(P(Y_{mis} | Y_{obs})\) is the posterior distribution of the missing
+data given the observed data.''
+
+``In summary, the goal of multiple imputation is to obtain estimates of
+the scientific estimand in the population. This estimate should on
+average be equal to the value of the population parameter. Moreover, the
+associated confidence intervals and hypothesis tests should achieve at
+least the stated nominal value.''
+
+\textbf{Exlain the difference between norm and norm.predict}
+
+\begin{equation}
+M_{imp}: Y_{mis} = f(Y_{obs}; \beta) + \epsilon
+\end{equation}
+
+\begin{equation}
+predict: \dot{y_i} = \hat{y}_i
+\end{equation}
+
+\begin{equation}
+draw: \dot{y_i} = \hat{y}_i + \epsilon_i
+\end{equation}
+
+where \(\epsilon_i\) is a random draw from the distribution of
+\(\epsilon\). \textbf{how do we obtain this distribution?}
+
+Note some methods that are used for imputation mice, softimpute, GAIN
+and if they use single or multiple imp.
+
+\subsection{Predicting with missing
+data}\label{predicting-with-missing-data}
+
+\textbf{explain that uncertainity in beta and Xnew leads to uncertainity in yhat}
+
+In a prediction setting, the goal is to find the function
+\(g(X, \beta)\) that maps the covariates to the outcome. The missingniss
+indicator R, is added to show the impact of missing data on this model.
+In the development stage we often have the following objective:
+
+\begin{equation}
+\beta = \arg\min_{\beta} L(y,\hat{y}), \quad \hat{y} = g(X, \beta, R)
+\end{equation}
+
+where L indicates a loss function, often mean squared error (MSE) in
+regression tasks. Depending on the amount of missingness, our
+uncertainty around the X values will vary and thus the uncertainty
+around the \(\hat{y}\) and subsequently \(\beta\).
+
+In the case of using the model to make a prediction, named the
+deployment stage:
+
+\begin{equation}
+\hat{y}_i = g(x_i, \beta, R_i) 
+\end{equation}
+
+now we again see that if there is more missing data for a specific case
+then there is more uncertainty in \(x_i\), all else equal, and thus
+there should be more uncertinaity in the predicted value \(\hat{y}_i\)
+
+There are thus two streams of uncertainity, one in the model parameters,
+and one in the values used to predict.
+
+\section{Pooling Prediction
+intervals}\label{pooling-prediction-intervals}
+
+Using Rubins's rules (explained in the Appendix) we can pool the
+prediction intervals, similarity as we can do for coefficients.
+
+In our case Q is equal to the predicted values \(\hat{y}\):
+
+\begin{equation}
+ \bar{Q}_i = \frac{1}{M} \sum_{m =1}^M (\hat{y}_m)
+\end{equation}
+
+\(\bar{U}\) is equal to (notation for the variance is bad):
+
+\begin{equation}
+ \bar{U}_i = \frac{1}{M} \sum_{m =1}^M  \sqrt{ \hat{\sigma}_m^2 * (1 + x^T_{i_m}(X_m^TX_m)^{-1}x_{i_m})}
+\end{equation}
+
+and lastly B is equal to:
+
+\begin{equation}
+ B_i =  \frac{1}{M} \sum_{m =1}^M (\hat{y}_{i_m} - \bar{Q}_i)^2
+\end{equation}
+
+The new prediction interval will then :
+
+\begin{equation}
+ \bar{Q}_i \pm t_{\alpha/2, n-k-1} * (\bar{U}_i + B_i + \frac{B_i}{M})
+\end{equation}
+
+or full out:
+
+\begin{equation}
+  \eqnmark[purple]{node1}{\bar{Q_i}}
+  \tikzmarknode{node2}{\pm}
+  \eqnmark[black]{node3}{t_{\alpha/2, n-k-1}}
+  \tikzmarknode{node4}{*}
+  \tikzmarknode{node5}{(}
+  \eqnmarkbox[blue]{node6}{\frac{1}{M} \sum_{m =1}^m  \sqrt{ \hat{\sigma_m}^2 * (1 + x^T_{i_m}(X_m^TX_m)^{-1}x_{i_m})}}
+  \tikzmarknode{node7}{+}
+  \eqnmarkbox[red]{node8}{\frac{1}{M} \sum_{m =1}^m (\hat{y_{i_m}} - \bar{Q_i})^2}
+  \tikzmarknode{node9}{+}
+  \eqnmarkbox[red]{node10}{\frac{\frac{1}{M} \sum_{m =1}^M (\hat{y_{i_m}} - \bar{Q_i})^2}{M}}
+  \tikzmarknode{node5}{)}
+\end{equation}
+\annotate[yshift=0.5em]{left}{node6}{Average width original prediction interval}
+\annotate[yshift=-0.5em]{below,right}{node1}{Average prediction}
+\annotate[yshift=-0.5em]{below,right}{node8}{Between prediction variance}
+\annotate[yshift=0.5em]{above,right}{node10}{Finite sample correction}
+
+In words, we see that the middle of the prediction interval is just the
+mean of the predicted values. The width of the prediction interval
+depends now on the average within variance and between variance. The
+within person variance is the average width of the interval over the
+imputations. \(B\) is the additional variance that we see in the
+predictions; the predictions can vary if other X values are used in a
+fitted model. Alternatively the coefficients in a model can vary if we
+use different values of X and Y to develop the model. The term
+\(\frac{B}{m}\) is a correction because we only use a limited number of
+imputations, and the effects will quickly decease when we increase m. We
+can state that if less values of X are observed, the variance in the
+multiple predictions will be larger (B) and this will thus lead to a
+wider prediction interval. If there is no within variance, e.g.~there
+are no missing values, then \(B = 0\) and we can collapse the formula
+back to the original prediction interval.
+
+\section{Predicting with missing data
+workflow}\label{predicting-with-missing-data-workflow}
+
+\textbf{explain that the imputation model and prediction model(s) should be made avaialble.}
+
+\begin{figure}
+
+{\centering \includegraphics[width=4.09in]{diagram} 
+
+}
+
+\caption{Workflow\label{fig:1}}\label{fig:unnamed-chunk-2}
+\end{figure}
+
+\section{Simulation study}\label{simulation-study}
+
+In a simulation study we compare the performance of single and multiple
+imputation for prediction. Data is generated and then missing values are
+induces in the training set, test set or both. We then impute the
+missing values using single and multiple imputation, and fit a linear
+regression model to the data. The method for single imputation is linear
+regression, implemented by the \textit{norm.predict} method in mice,
+while the multiple imputation method is \textit{norm}. We then predict
+the outcome for new observations, and calculate the prediction interval.
+See the Appendix for further explanation.
+
+Our outcome measures are the coverage of the prediction interval, and
+the mean squared error (MSE) of the (pooled) predictions.
+
+All code is available on
+\href{https://github.com/Fdvanleeuwen/Pred_interval}{github}.
+
+\section{Results}\label{results}
+
+We found that multiple imputation yields confidence-valid prediction
+intervals, whereas interval created by single imputation severely
+underestimated the uncertainty around a prediction, an effect that
+occurred regardless missing values were located in the training and/or
+testing phase, although the problem is more severe in case of the former
+(Figure \ref{fig:5}).
+
+\begin{figure}
+
+{\centering \includegraphics[width=6in]{../Code/Figures/sim} 
+
+}
+
+\caption{Coverage\label{fig:5}}\label{fig:unnamed-chunk-3}
+\end{figure}
+
+\begin{figure}
+
+{\centering \includegraphics[width=6in]{../Code/Figures/sim_new} 
+
+}
+
+\caption{Coverage new run\label{fig:5a}}\label{fig:unnamed-chunk-4}
+\end{figure}
+
+\begin{figure}
+
+{\centering \includegraphics[width=6in]{../Code/Figures/sim2} 
+
+}
+
+\caption{Coverage\label{fig:5b}}\label{fig:unnamed-chunk-5}
+\end{figure}
+
+The MSE of the predictions was similair for the single and multiple
+imputation methods (Appendix). The MSE can be seen in \ref{fig:6}.
+
+\begin{figure}
+
+{\centering \includegraphics[width=6in]{../Code/Figures/sim_mse} 
+
+}
+
+\caption{MSE\label{fig:6}}\label{fig:unnamed-chunk-6}
+\end{figure}
+
+In case of missing data in deployment phase, we split the data by the
+number of missing values per row. The more missing values, the more
+uncertainity there is leading to undercoverage in the single imputation
+method (\ref{fig:7}). In all cases the mulitple inmputation method
+performs well.
+
+Figure \ref{fig:7} showing the undercoverge by the number of missing
+values in the rows:
+
+\begin{figure}
+
+{\centering \includegraphics[width=6in]{../Code/Figures/sim_cov_by_miss} 
+
+}
+
+\caption{Coverage by missing count\label{fig:7}}\label{fig:unnamed-chunk-7}
+\end{figure}
+
+alternatively:
+
+\begin{figure}
+
+{\centering \includegraphics[width=6in]{../Code/Figures/sim_cov_by_miss_line} 
+
+}
+
+\caption{Coverage by missing count\label{fig:7a}}\label{fig:unnamed-chunk-8}
+\end{figure}
+
+\textbf{add in the appendix case withg lower/higher correlations between predictiors.}
+
+\section{Discussion}\label{discussion}
+
+Single imputation for prediction yields poor estimates of uncertainty
+under missing data. On the other hand, multiple imputation produces
+correct prediction intervals. We recommend the use of multiple
+imputation for prediction tasks that require an estimate of uncertainty
+around the estimates.
+
+\section{References}\label{references}
+
+\phantomsection\label{refs}
+\begin{CSLReferences}{1}{0}
+\bibitem[\citeproctext]{ref-abdar_review_2021}
+Abdar, Moloud, Farhad Pourpanah, Sadiq Hussain, Dana Rezazadegan, Li
+Liu, Mohammad Ghavamzadeh, Paul Fieguth, et al. 2021. {``A Review of
+Uncertainty Quantification in Deep Learning: {Techniques}, Applications
+and Challenges.''} \emph{Information Fusion} 76 (December): 243--97.
+\url{https://doi.org/10.1016/j.inffus.2021.05.008}.
+
+\bibitem[\citeproctext]{ref-deforth_performance_2024}
+Deforth, Manja, Georg Heinze, and Ulrike Held. 2024. {``The Performance
+of Prognostic Models Depended on the Choice of Missing Value Imputation
+Algorithm: A Simulation Study.''} \emph{Journal of Clinical
+Epidemiology} 176 (December): 111539.
+\url{https://doi.org/10.1016/j.jclinepi.2024.111539}.
+
+\bibitem[\citeproctext]{ref-little_regression_1992}
+Little, Roderick J. A. 1992. {``Regression with {Missing} \emph{x} 's:
+{A} {Review}.''} \emph{Journal of the American Statistical Association}
+87 (420): 1227--37.
+\url{https://doi.org/10.1080/01621459.1992.10476282}.
+
+\bibitem[\citeproctext]{ref-navarro_systematic_2023}
+Navarro, Constanza L. Andaur, Johanna AA Damen, Maarten van Smeden,
+Toshihiko Takada, Steven WJ Nijman, Paula Dhiman, Jie Ma, Gary S.
+Collins, Ram Bajpai, and Richard D. Riley. 2023. {``Systematic Review
+Identifies the Design and Methodological Conduct of Studies on Machine
+Learning-Based Prediction Models.''} \emph{Journal of Clinical
+Epidemiology} 154: 8--22.
+\url{https://www.sciencedirect.com/science/article/pii/S0895435622003006}.
+
+\bibitem[\citeproctext]{ref-neter_applied_1996}
+Neter, John, Michael H. Kutner, Christopher J. Nachtsheim, and William
+Wasserman. 1996. {``Applied Linear Statistical Models.''}
+\url{https://mubert.marshall.edu/bert/syllabi/310720160114404301635160.pdf}.
+
+\bibitem[\citeproctext]{ref-rubin_multiple_1996}
+Rubin, Donald B. 1996. {``Multiple {Imputation} After 18+ {Years}.''}
+\emph{Journal of the American Statistical Association} 91 (434):
+473--89. \url{https://doi.org/10.1080/01621459.1996.10476908}.
+
+\bibitem[\citeproctext]{ref-shafer_tutorial_2008}
+Shafer, Glenn, and Vladimir Vovk. 2008. {``A Tutorial on Conformal
+Prediction.''} \emph{Journal of Machine Learning Research} 9 (3).
+\url{https://www.jmlr.org/papers/volume9/shafer08a/shafer08a.pdf}.
+
+\bibitem[\citeproctext]{ref-sisk_imputation_2023}
+Sisk, Rose, Matthew Sperrin, Niels Peek, Maarten Van Smeden, and Glen
+Philip Martin. 2023. {``Imputation and Missing Indicators for Handling
+Missing Data in the Development and Deployment of Clinical Prediction
+Models: {A} Simulation Study.''} \emph{Statistical Methods in Medical
+Research} 32 (8): 1461--77.
+\url{https://doi.org/10.1177/09622802231165001}.
+
+\bibitem[\citeproctext]{ref-van_buuren_flexible_2018}
+Van Buuren, Stef. 2018. \emph{Flexible Imputation of Missing Data}. CRC
+press.
+\url{https://books.google.com/books?hl=nl&lr=&id=lzb3DwAAQBAJ&oi=fnd&pg=PP1&dq=Flexible+Imputation+of+Missing+Data&ots=Vh2U_JhbX-&sig=Cv43tBLqwOf6_AMbIK-XHhSTV0k}.
+
+\bibitem[\citeproctext]{ref-yoon_gain_2018}
+Yoon, Jinsung, James Jordon, and Mihaela Schaar. 2018. {``{GAIN}:
+{Missing} {Data} {Imputation} Using {Generative} {Adversarial}
+{Nets}.''} In \emph{Proceedings of the 35th {International} {Conference}
+on {Machine} {Learning}}, 5689--98. PMLR.
+\url{https://proceedings.mlr.press/v80/yoon18a.html}.
+
+\bibitem[\citeproctext]{ref-zaffran_conformal_2023}
+Zaffran, Margaux, Aymeric Dieuleveut, Julie Josse, and Yaniv Romano.
+2023. {``Conformal {Prediction} with {Missing} {Values}.''} In
+\emph{Proceedings of the 40th {International} {Conference} on {Machine}
+{Learning}}, 40578--604. PMLR.
+\url{https://proceedings.mlr.press/v202/zaffran23a.html}.
+
+\end{CSLReferences}
+
+\newpage
+
+\section{Appendix}\label{appendix}
+
+\subsection{Prediction interval
+derivation}\label{prediction-interval-derivation}
+
+To obtain an estimate of the uncertainty, we need to define the variance
+of the prediction error. We can decompose the variance of the prediction
+error as follows:
+
+\begin{equation}
+ Var(y_{new} - \hat{y}_{new}) = Var(y_{new}) + Var(\hat{y}_{new})
+\end{equation}
+
+The varience of a new value can be seen as:
+
+\begin{equation}
+ Var(y_{new})  = Var(X_\text{new}^T\beta) + \epsilon) = Var(\epsilon) = \sigma^2
+\end{equation}
+
+with \(X_\text{new}\beta\) being non random, and we assume the variance
+of \(\epsilon\) to \(\sigma^2\).
+
+The variance of the prediction can be seen as:
+
+\begin{equation}
+ Var(\hat{y}_{new})  = Var(X_\text{new}^T\hat{\beta}) = X_\text{new}^T Var(\hat{\beta}) X_\text{new} = X_\text{new}^T \sigma^2 (X^TX)^{-1} X_\text{new}
+\end{equation}
+
+We can now combine these two derivations:
+
+\begin{equation}
+ Var(y_{new} - \hat{y}_{new}) = \sigma^2 + X_\text{new}^T \sigma^2 (X^TX)^-1 X_\text{new} = \sigma^2 (1 + X_\text{new}^T (X^TX)^{-1} X_\text{new})
+\end{equation}
+
+where we set \(\sigma^2\) is equal to the mean squared error.
+
+To obtain the SE, we take the square root of the variance:
+
+\begin{equation}
+  SE(y_{new} - \hat{y}_{new}) = \sqrt{ \hat{\sigma}^2 * (1 + x^T_{new}(X^TX)^{-1}x_{new})}
+\end{equation}
+
+The SE can then be multiplied with the t\_value of our liking, and
+centered around the predicted value:
+
+\begin{equation}
+ \hat{y}_{new} \pm t_{\alpha/2, n-k-1} \sqrt{ \hat{\sigma}^2 * (1 + x^T_{new}(X^TX)^{-1}x_{new})}
+\end{equation}
+
+\url{https://www.youtube.com/watch?v=6TYyb3JrtWw}
+
+\subsection{Rubin's Rules}\label{rubins-rules}
+
+We start with the parameter of interest Q, \(\hat{y}\) in our case,
+where we take the mean of the observed values over the different
+imputations:
+
+\begin{equation}
+ \bar{Q} = \frac{1}{m} \sum_{i =1}^m (\hat{Q_i})
+\end{equation}
+
+where m is the number of imputations.
+
+The total variance across the imputations can be defined as:
+
+\begin{equation}
+ T = \bar{U} + (1 + \frac{1}{m}) * b
+\end{equation}
+
+where \(\bar{U}\) is the estimates within imputation variance and is
+equal to:
+
+\begin{equation}
+ \bar{U} =  \frac{1}{m} \sum_{i =1}^m U_i 
+\end{equation}
+
+and where B is the estimates between imputation variance and is equal
+to:
+
+\begin{equation}
+ B =  \frac{1}{m =1} \sum_{i =1}^m (\hat{Q_i} - \bar{Q})^2
+\end{equation}
+
+The total variance can then be defined as:
+
+\begin{equation}
+ T =  \bar{U} + B + \frac{B}{m}
+\end{equation}
+
+with m being the number of imputations.
+
+\subsection{Simulation setup}\label{simulation-setup}
+
+The X values are generated from a multivariate normal distribution:
+
+\begin{equation*}
+    X = N(\mu, \Sigma)
+\end{equation*}
+
+with \(\mu\) being a vector of zeros and the covarience matrix
+\(\Sigma\) where all off diagional values are equal to a set value
+\(\rho\).
+
+The outcome is generated from a linear regression model:
+
+\begin{equation}
+    Y = X * B *  \sqrt{\frac{R^2}{B * \Sigma * B}} + N(0, \sqrt{1-R^2)}
+\end{equation}
+
+where \(B\) is a vector of coefficient all of value 1, \(R^2\) is the
+explained variance, and \(N(0, \sqrt{1-R^2})\) is the error term.
+
+The generated data is then split up in a training and test set, the
+exact devision depends on the simulation setting. The missing values are
+then introduced in the training and test set using the
+\textit{mice::ampute}. The pattern of the missing values can be seen in
+Figure \ref{fig:sub}, there are no missings in Y and X1 and then there
+is a pattern to allow us to show the difference how many missing values
+there are in a row.
+
+\begin{figure}
+
+{\centering \includegraphics[width=6in]{../Code/Figures/pattern} 
+
+}
+
+\caption{The missingness pattern\label{fig:sub}}\label{fig:unnamed-chunk-9}
+\end{figure}
+
+The full simulation conditions can be seen in Table \ref{tab:my-table1}.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|ll}
+\hline
+\multicolumn{1}{|l|}{} & Conditions \\ \hline
+N Train & \multicolumn{1}{l|}{50, 100, 200} \\ \hline
+N Test & \multicolumn{1}{l|}{100, 1000} \\ \hline
+R2 & \multicolumn{1}{l|}{0.1, 0.5} \\ \hline
+Rho & \multicolumn{1}{l|}{0.1, 0.5} \\ \hline
+Proportion missing & \multicolumn{1}{l|}{0.35, 0.7} \\ \hline
+Number of imputations & \multicolumn{1}{l|}{10, 20} \\ \hline
+Place of missing & \multicolumn{1}{l|}{Train, Test, Both} \\ \hline
+\end{tabular}
+\caption{Simulation conditions}
+\label{tab:my-table1}
+\end{table}
+
+\subsection{Results}\label{results-1}
+
+\bibliographystyle{unsrt}
+\bibliography{pred\_int.bib}
+
+
+\end{document}
