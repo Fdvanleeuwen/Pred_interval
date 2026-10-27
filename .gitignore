@@ -2,3 +2,6 @@
 .Rhistory
 .RData
 .Ruserdata
+
+# main simulation results (445 MB, too large for GitHub; shared upon request)
+Code/Results/run_26_10_2026.Rdata
