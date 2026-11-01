@@ -1,31 +1,42 @@
 ## Simulation
-
-source("Code/functions_sim.R")
+source("functions 1.R")
 
 library(pbapply)
 library(dplyr)
 library(mice)
 library(tidyr)
 
-set.seed(123)
+set.seed(125)
+
+# which saved run to reproduce:
+#   "main" -> Results/run_26_10_2026.Rdata   (full design, m = 50)
+#   "m"    -> Results/run_26_10_2026_m.Rdata (m = 10 and 20, only R2 = 0.5, rho = 0.5, propmiss = 0.7)
+run <- "main"
+
+design <- list(
+  main = list(R2 = c(0.2, 0.5, 0.7), rho = c(0.25, 0.5, 0.75), propmiss = c(0.35, 0.7), m = c(50),
+              file = "Results/run_26_10_2026.Rdata"),
+  m = list(R2 = c(0.5), rho = c(0.5), propmiss = c(0.7), m = c(10, 20),
+           file = "Results/run_26_10_2026_m.Rdata")
+)[[run]]
 
 out <- expand.grid(
-  sim = 1:500,
+  sim = 1:1000,
   Ntrain = c(100, 200, 500),
   Ntest = c(1000),
-  R2 = c(0.5),
-  rho = c(0.5),
-  propmiss = c(0.35, 0.7),
-  m = c(10),
-  patmiss = c("upper.tri", "random"), 
+  R2 = design$R2,
+  rho = design$rho,
+  propmiss = design$propmiss,
+  m = design$m,
+  patmiss = c("upper.tri"),
   miss = c("train", "test", "both"),
   congenial = c(TRUE, FALSE),
-  mar_type = c("X and Y", "Only X")
+  mar_type = c("X and Y",  "Only X")
 )
 
 exports <- ls()
 
-cl <- parallel::makeCluster(parallel::detectCores() - 100) # leave some room, pc keeps crashing
+cl <- parallel::makeCluster(parallel::detectCores() - 50) # leave some room, pc keeps crashing
 parallel::clusterExport(cl, varlist = exports)
 
 wrapper <- function(i) {
@@ -89,4 +100,4 @@ out <- do.call(rbind, lapply(1:length(results), function(i) {
 }))
 
 # save results
-save(out, file = "Results/run_21_05_2025_b.Rdata")
+save(out, file = design$file)
