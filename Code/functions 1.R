@@ -114,7 +114,7 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
   
   # enduce missing values using the missing pattern
   if (miss == "train") {
-    amp <- mice::ampute(train, prop = propmiss, patterns = pattern, weights = cbind(matrix(1, nrow(pattern), ncol(pattern-1), 0)))$amp
+    amp <- mice::ampute(train, prop = propmiss, patterns = pattern)$amp
     miss <- dplyr::bind_rows(
       train = amp,
       test = test,
@@ -129,7 +129,7 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
     }
     
   } else if (miss == "test") {
-    amp <- mice::ampute(test, prop = propmiss, patterns = pattern, weights = cbind(matrix(1, nrow(pattern), ncol(pattern-1), 0)))$amp
+    amp <- mice::ampute(test, prop = propmiss, patterns = pattern)$amp
     missing_count = rowSums(is.na(amp))
     
     miss <- dplyr::bind_rows(
@@ -149,8 +149,7 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
     miss <- mice::ampute(
       dplyr::bind_rows(train, test), 
       prop = propmiss,
-      patterns = pattern,
-      weights = cbind(matrix(1, nrow(pattern), ncol(pattern-1), 0))
+      patterns = pattern
     )$amp
     miss$set <- ifelse(1:nrow(miss) <= nrow(obs$train), "train", "test")
     
