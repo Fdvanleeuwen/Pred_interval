@@ -12,10 +12,10 @@ out <- expand.grid(
   sim = 1:500,
   Ntrain = c(100, 200, 500),
   Ntest = c(1000),
-  R2 = c(0.7, 0.9), #c(0.2, 0.5, 0.7),
-  rho = c(0.25, 0.75), #c(0.25, 0.5, 0.75),
-  propmiss = c(0.7), #c(0.35, 0.7),
-  m = c(10, 50),
+  R2 = c(0.2, 0.5, 0.8),
+  rho = c(0.25, 0.5, 0.75),
+  propmiss = c(0.35, 0.7),
+  m = c(10, 20, 50),
   miss = c("train", "test", "both"))
 
 summarize_sim <- function(res) {
@@ -46,44 +46,54 @@ summarize_sim <- function(res) {
     cbind(n_missing = k, metrics(res$missing_count == k))
   }))
   
-  list(all = all[, names(all) != "n_test"], by_missing = by_missing)
+  # redraws: how often the data were generated again because only one class
+  # of X2 was observed in the training data (see simbimodal)
+  list(all = cbind(all[, names(all) != "n_test"], redraws = res$redraws), by_missing = by_missing)
 }
 
 exports <- ls()
 
 cl <- parallel::makeCluster(parallel::detectCores() - 50) # leave some room, pc keeps crashing
 parallel::clusterExport(cl, varlist = exports)
+# set.seed() only seeds this R session, not the workers; this makes the run
+# reproducible (with the same number of workers)
+parallel::clusterSetRNGStream(cl, 125)
 
+# a run that fails returns its error message instead of stopping the whole
+# simulation; the failed runs are kept in `errors`
 wrapper <- function(i) {
-  res <- simbimodal(Ntrain = out[i, "Ntrain"], 
-                    Ntest = out[i, "Ntest"], 
-                    rho = out[i, "rho"], 
-                    R2 = out[i, "R2"],
-                    propmiss = out[i, "propmiss"], 
-                    m = out[i,"m"],
-                    miss = out[i, "miss"])
-  
-  return(summarize_sim(res))
+  tryCatch({
+    res <- simbimodal(Ntrain = out[i, "Ntrain"],
+                      Ntest = out[i, "Ntest"],
+                      rho = out[i, "rho"],
+                      R2 = out[i, "R2"],
+                      propmiss = out[i, "propmiss"],
+                      m = out[i,"m"],
+                      miss = out[i, "miss"])
+
+    summarize_sim(res)
+  }, error = function(e) list(error = conditionMessage(e)))
 }
 
 # Run parallel computation
 results <- pbsapply(1:nrow(out), wrapper, cl = cl, simplify = FALSE)
 parallel::stopCluster(cl)
 
+ok <- vapply(results, \(x) is.null(x$error), logical(1))
+errors <- data.frame(out[!ok, ], error = vapply(results[!ok], \(x) x$error, character(1)))
+if (any(!ok)) warning(sum(!ok), " runs failed, see `errors`")
+
 # Combine results with original data
 # out:      one row per run (all test cases)
 # out_miss: one row per run x number of missing values in the test case
-out_miss <- do.call(rbind, lapply(1:length(results), function(i) {
+out_miss <- do.call(rbind, lapply(which(ok), function(i) {
   cbind(out[rep(i, nrow(results[[i]]$by_missing)), ], results[[i]]$by_missing)
 }))
 
-out <- do.call(rbind, lapply(1:length(results), function(i) {
+out <- do.call(rbind, lapply(which(ok), function(i) {
   cbind(out[rep(i, nrow(results[[i]]$all)), ], results[[i]]$all)
 }))
 
 
 # save results
-# SI imputes X2 with its fitted probability (mice.impute.logreg.predict in Bionom_code.R).
-# Results/run_27_10_2026_binom.Rdata was made with the most likely class instead
-# (the commented ifelse() line in mice.impute.logreg.predict)
-save(out, out_miss, file = "Results/run_27_10_2026_binom_prob.Rdata")
+save(out, out_miss, errors, file = "Results/run_27_10_2026_binom_prob.Rdata")

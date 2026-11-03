@@ -103,57 +103,67 @@ simbimodal <- function(Ntrain, Ntest = 1000, rho = 0.5, R2 = 0.5,
                        propmiss = 0.5, miss = "train", m = 10) {
   
   miss_ind = miss
-  # Generate a dataset
-  obs <- gendat(Ntrain, Ntest, rho, R2)
-  
-  # store the data for easy use later
-  train = obs$train
-  test = obs$test
-  
+
   pattern <- matrix(c(1,1,0), nrow = 1)
   weights <- matrix(c(0,1,0), nrow = 1)
-  
-  
-  # enduce missing values using the missing pattern
-  if (miss == "train") {
-    amp <- mice::ampute(train, prop = propmiss, patterns = pattern, weights = weights)$amp |> suppressWarnings()
-    miss <- dplyr::bind_rows(
-      train = amp,
-      test = test,
-      .id = "set"
-    )
-    
-    miss$Y[miss$set == "test"] <- NA
-    
-    # add counter for the number of missing values
-    missing_count = rep(0, nrow(test))
-    
-  } else if (miss == "test") {
-    amp <- mice::ampute(test, prop = propmiss, patterns = pattern, weights = weights)$amp |> suppressWarnings()
-    missing_count = rowSums(is.na(amp))
-    
-    miss <- dplyr::bind_rows(
-      train = obs$train,
-      test = amp,
-      .id = "set"
-    )
-    
-    miss$Y[miss$set == "test"] <- NA
-    
-  } else if (miss == "both") {
-    miss <- mice::ampute(dplyr::bind_rows(train, test), prop = propmiss, patterns = pattern, weights = weights)$amp |> suppressWarnings()
-    miss$set <- ifelse(1:nrow(miss) <= nrow(obs$train), "train", "test")
-    
-    # add missing indicator
-    missing_count = rowSums(is.na(miss[miss$set == "test", ]))
-    
-    miss$Y[miss$set == "test"] <- NA
-    
-    # fix ordering
-    miss <- miss[, c("set", "Y", "X1", "X2")]
-    
+
+  # Generate and ampute the data again when all observed X2 values in the
+  # training data are of one class
+  redraws <- -1
+  repeat {
+    redraws <- redraws + 1
+
+    # Generate a dataset
+    obs <- gendat(Ntrain, Ntest, rho, R2)
+
+    # store the data for easy use later
+    train = obs$train
+    test = obs$test
+
+    # enduce missing values using the missing pattern
+    if (miss_ind == "train") {
+      amp <- mice::ampute(train, prop = propmiss, patterns = pattern, weights = weights)$amp |> suppressWarnings()
+      miss <- dplyr::bind_rows(
+        train = amp,
+        test = test,
+        .id = "set"
+      )
+
+      miss$Y[miss$set == "test"] <- NA
+
+      # add counter for the number of missing values
+      missing_count = rep(0, nrow(test))
+
+    } else if (miss_ind == "test") {
+      amp <- mice::ampute(test, prop = propmiss, patterns = pattern, weights = weights)$amp |> suppressWarnings()
+      missing_count = rowSums(is.na(amp))
+
+      miss <- dplyr::bind_rows(
+        train = obs$train,
+        test = amp,
+        .id = "set"
+      )
+
+      miss$Y[miss$set == "test"] <- NA
+
+    } else if (miss_ind == "both") {
+      miss <- mice::ampute(dplyr::bind_rows(train, test), prop = propmiss, patterns = pattern, weights = weights)$amp |> suppressWarnings()
+      miss$set <- ifelse(1:nrow(miss) <= nrow(obs$train), "train", "test")
+
+      # add missing indicator
+      missing_count = rowSums(is.na(miss[miss$set == "test", ]))
+
+      miss$Y[miss$set == "test"] <- NA
+
+      # fix ordering
+      miss <- miss[, c("set", "Y", "X1", "X2")]
+
+    }
+
+    # both classes observed in the training data (table() skips the NAs)
+    if (all(table(miss$X2[miss$set == "train"]) > 0)) break
   }
-  
+
   # Make prediction matrix and ensure that set is not used as a predictor
   predmat <- mice::make.predictorMatrix(miss)
   predmat[,"set"] <- 0
@@ -195,7 +205,8 @@ simbimodal <- function(Ntrain, Ntest = 1000, rho = 0.5, R2 = 0.5,
     single_pi = pool_spi(imp1),
     multiple_pi = pool_mpi(impm),
     multiple_rubin = pool_pi(impm),
-    missing_count = missing_count
+    missing_count = missing_count,
+    redraws = redraws
   )
 }
 
