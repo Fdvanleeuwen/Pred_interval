@@ -8,13 +8,19 @@ output: pdf_document
 ```{r setup, include=FALSE}
 library(tidyverse)
 library(patchwork)
+
+# text of the 12 inch wide figures as large (relative to the figure) as in
+# the 8 inch wide binomial figures; legend text as large as the axis titles
+theme_paper <- theme_minimal(base_size = 16) +
+  theme(legend.text = element_text(size = rel(1)),
+        legend.title = element_text(size = rel(1)))
 ```
 
 # Figures for the papes
 
 ```{r}
 # load all results data
-load("Results/run_26_10_2026.Rdata")
+load("Results/run_02_11_2026.Rdata")
 ```
 
 ```{r}
@@ -49,7 +55,7 @@ out |>
   geom_errorbar(aes(ymin = cov_lb, ymax = cov_ub), width = 0.25, position = pd) +
   geom_hline(aes(yintercept = 0.95), linetype = "dashed", color = "grey") +
   facet_wrap(~Ntrain, ncol = 3) +
-  theme_minimal() +
+  theme_paper +
   labs(color = "Imputation method", y = "Coverage", x = "Place of missing values") +
   theme(legend.position = "bottom") +
   scale_color_viridis_d()
@@ -77,7 +83,7 @@ out |>
   geom_point(size = 2) +
   geom_line() +
   geom_hline(aes(yintercept = 0.95), linetype = "dashed") +
-  theme_minimal() +
+  theme_paper +
   facet_grid(miss~Ntrain) +
   labs(y = "Coverage", x = "Number of missing values", shape = "Place of missings", color = "Imputation method") +
   guides(fill = "none") +
@@ -108,7 +114,7 @@ out |>
   geom_ribbon(aes(ymin = cov_lb, ymax = cov_ub, fill = method), alpha = 0.2, color = NA) +  # <--- Add this
   geom_point(size = 2) +
   geom_line() +
-  theme_minimal() +
+  theme_paper +
   facet_grid(miss~Ntrain) +
   labs(y = "Prediction interval width", x = "Number of missing values", shape = "Place of missings", color = "Imputation method") +
   guides(fill = "none") +
@@ -165,7 +171,7 @@ out |>
   geom_errorbar(aes(ymin = cov_lb, ymax = cov_ub), width = 0.25, position = pd) +
   geom_hline(aes(yintercept = 0.95), linetype = "dashed", color = "grey") +
   facet_wrap(congenial~Ntrain) +
-  theme_minimal() +
+  theme_paper +
   labs(fill = "Imputation method", y = "Coverage", x = "Place of missing values") +
   theme(legend.position="bottom") +
   scale_color_viridis_d() 
@@ -193,7 +199,7 @@ out |>
   geom_point(position = pd, size = 2) +
   geom_errorbar(aes(ymin = cov_lb, ymax = cov_ub), width = 0.25, position = pd) +
   facet_wrap(~Ntrain, ncol = 3) +
-  theme_minimal() +
+  theme_paper +
   labs(color = "Imputation method", y = "MSE (test set)", x = "Place of missing values") +
   theme(legend.position = "bottom") +
   scale_color_viridis_d()
@@ -220,7 +226,7 @@ out |>
   geom_point(size = 2) +
   geom_line() +
   geom_hline(aes(yintercept = 0.95), linetype = "dashed") +
-  theme_minimal() +
+  theme_paper +
   facet_grid(R2~Ntrain) +
   labs(y = "Coverage", x = "Number of missing values", shape = "Place of missings", color = "Imputation method") +
   guides(fill = "none") +
@@ -256,7 +262,7 @@ out |>
   geom_point(size = 2) +
   geom_line() +
   geom_hline(aes(yintercept = 0.95), linetype = "dashed") +
-  theme_minimal() +
+  theme_paper +
   facet_grid(rho~Ntrain) +
   labs(y = "Coverage", x = "Number of missing values", shape = "Place of missings", color = "Imputation method") +
   guides(fill = "none") +
@@ -291,7 +297,7 @@ out |>
   geom_point(size = 2) +
   geom_line() +
   geom_hline(aes(yintercept = 0.95), linetype = "dashed") +
-  theme_minimal() +
+  theme_paper +
   facet_grid(rho~R2) +
   labs(y = "Coverage", x = "Number of missing values", shape = "Place of missings", color = "Imputation method") +
   guides(fill = "none") +
@@ -327,7 +333,7 @@ out |>
   geom_point(size = 2) +
   geom_line() +
   geom_hline(aes(yintercept = 0.95), linetype = "dashed") +
-  theme_minimal() +
+  theme_paper +
   facet_grid(Method~Ntrain) +
   labs(y = "Coverage", x = "Number of missing values", shape = "Probabilty of missing", color = "Imputation method") +
   guides(fill = "none") +
@@ -346,17 +352,7 @@ ggsave("Figures/app_cov_probmiss.png", height = 8, width = 12, dpi = 600)
 ```{r}
 # different m
 
-out_old = out
-load("Results/run_26_10_2026_m.Rdata")
-
-# add differnt m values
-out <-  out %>% 
-  mutate(miss = case_when(miss == "train" ~ "Dev",
-                          miss == "test" ~ "Depl",
-                          .default = "Both"),
-         miss = factor(miss, levels = c("Dev", "Depl", "Both"))) 
-
-rbind(out, out_old) |>
+out %>% 
   subset(R2 == 0.5 & propmiss == 0.7 & rho == 0.5 & patmiss == "upper.tri" & mar_type == "Only X" & miss == "Depl" & congenial == TRUE) |>
   tidyr::pivot_longer(cols = c("bias_multiple", "multiple"), names_to = "Metric", values_to = "Value") |>
   group_by(missing_count, Metric, m, Ntrain) %>% 
@@ -370,7 +366,7 @@ rbind(out, out_old) |>
   geom_ribbon(aes(ymin = val_lb, ymax = val_ub, fill = factor(m)), alpha = 0.2, color = NA) +  # <--- Add this
   geom_point(size = 2) +
   geom_line() +
-  theme_minimal() +
+  theme_paper +
   facet_grid(Metric~Ntrain) +
   labs(y = "Outcomes", x = "Number of missing values", color = "Number of imputations") +
   guides(fill = "none") +
@@ -382,9 +378,6 @@ rbind(out, out_old) |>
   )
 
 ggsave("Figures/app_cov_mse_numberimp.png", height = 8, width = 12, dpi = 600)
-
-# back to the main run for the next chunks
-out <- out_old
 ```
 
 
@@ -408,7 +401,7 @@ out |>
   geom_errorbar(aes(ymin = cov_lb, ymax = cov_ub), width = 0.25, position = pd) +
   geom_hline(aes(yintercept = 0.95), linetype = "dashed", color = "grey") +
   facet_wrap(congenial~Ntrain) +
-  theme_minimal() +
+  theme_paper +
   labs(fill = "Imputation method", y = "Coverage", x = "Place of missing values") +
   theme(legend.position="bottom") +
   scale_color_viridis_d() 
@@ -436,8 +429,8 @@ load_run <- function(file) {
   load(file, envir = e)
   list(out = e$out, out_miss = e$out_miss)
 }
-runs <- list(class = load_run("Results/run_27_10_2026_binom.Rdata"),
-             prob = load_run("Results/run_27_10_2026_binom_prob.Rdata"))
+runs <- list(class = load_run("Results/run_02_11_2026_binom.Rdata"),
+             prob = load_run("Results/run_02_11_2026_binom_prob.Rdata"))
 n_sim <- max(runs$class$out$sim)
 
 # labels and style shared by all figures (as in Figures_final.Rmd of the
@@ -460,7 +453,9 @@ pd <- position_dodge(width = 0.4)
 theme_final <- theme_minimal() +
   theme(strip.background = element_rect(fill = "grey90", colour = NA),
         strip.text = element_text(face = "bold"),
-        legend.position = "bottom")
+        legend.position = "bottom",
+        legend.text = element_text(size = rel(1)),
+        legend.title = element_text(size = rel(1)))
 
 kbl_final <- function(x, ...) {
   kableExtra::kbl(x, booktabs = TRUE, ...) %>%
@@ -504,7 +499,7 @@ summary_table <- function(out, run) {
 }
 
 # main figure: one metric by place of the missing values, panels by Ntrain
-plot_main <- function(out, what = c("coverage", "piwidth", "mse"), R2_value = 0.9) {
+plot_main <- function(out, what = c("coverage", "piwidth", "mse"), R2_value = 0.8) {
   what <- match.arg(what)
   dat <- to_long(out) %>%
     filter(m == 50, R2 == R2_value, metric == what)
@@ -549,7 +544,7 @@ plot_by <- function(out, by, methods = NULL) {
 
 # by whether X2 is observed in the test case (Depl and Both), bands as in
 # Figures_final
-plot_miss <- function(out_miss, what = c("coverage", "piwidth", "mse"), R2_value = 0.9) {
+plot_miss <- function(out_miss, what = c("coverage", "piwidth", "mse"), R2_value = 0.8) {
   what <- match.arg(what)
   to_long(out_miss) %>%
     filter(m == 50, R2 == R2_value, metric == what, miss != "Dev") %>%
@@ -575,7 +570,7 @@ plot_miss <- function(out_miss, what = c("coverage", "piwidth", "mse"), R2_value
 ```{r class-main, fig.cap="Run class: coverage by place of the missing values and training sample size ($m = 50$, $R^2 = 0.9$, pooled over $\\rho$). Dashed line: nominal coverage of 0.95."}
 plot_main(runs$class$out, "coverage")
 
-ggsave("Figures/binom_main.png")
+ggsave("Figures/binom_main.png", width = 5.6, height = 3.5, dpi = 300)
 ```
 
 ```{r class-width, fig.cap="Run class: prediction interval width by place of the missing values and training sample size ($m = 50$, $R^2 = 0.9$, pooled over $\\rho$)."}
@@ -584,10 +579,10 @@ plot_main(runs$class$out, "piwidth")
 
 ```{r class-by-m, fig.height=5, fig.cap="Run class: coverage of the multiple imputation methods by number of imputations $m$."}
 plot_by(runs$class$out, "m", methods = c("Multiple (mixture)", "Multiple (Rubin)"))
-ggsave("Figures/binom_m.png")
+ggsave("Figures/binom_m.png", width = 8.1, height = 5, dpi = 300)
 ```
 
 ```{r class-by-r2, fig.height=5, fig.cap="Run class: coverage of the multiple imputation methods by explained variance $R^2$ ($m = 50$)."}
 plot_by(runs$class$out, "R2", methods = c("Multiple (mixture)", "Multiple (Rubin)"))
-ggsave("Figures/binom_R2.png")
+ggsave("Figures/binom_R2.png", width = 8.1, height = 5, dpi = 300)
 ```

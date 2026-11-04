@@ -8,30 +8,18 @@ library(tidyr)
 
 set.seed(125)
 
-# which saved run to reproduce:
-#   "main" -> Results/run_26_10_2026.Rdata   (full design, m = 50)
-#   "m"    -> Results/run_26_10_2026_m.Rdata (m = 10 and 20, only R2 = 0.5, rho = 0.5, propmiss = 0.7)
-run <- "main"
-
-design <- list(
-  main = list(R2 = c(0.2, 0.5, 0.7), rho = c(0.25, 0.5, 0.75), propmiss = c(0.35, 0.7), m = c(50),
-              file = "Results/run_26_10_2026.Rdata"),
-  m = list(R2 = c(0.5), rho = c(0.5), propmiss = c(0.7), m = c(10, 20),
-           file = "Results/run_26_10_2026_m.Rdata")
-)[[run]]
-
 out <- expand.grid(
-  sim = 1:1000,
+  sim = 1:500,
   Ntrain = c(100, 200, 500),
   Ntest = c(1000),
-  R2 = design$R2,
-  rho = design$rho,
-  propmiss = design$propmiss,
-  m = design$m,
-  patmiss = c("upper.tri"),
+  R2 = c(0.2, 0.5, 0.8), #c(0.2, 0.5, 0.7),
+  rho = c(0.25, 0.5, 0.75), #c(0.25, 0.5, 0.75),
+  propmiss = c(0.35, 0.7), #c(0.35, 0.7),
+  m = c(10, 20, 50),
+  patmiss = c("upper.tri"), 
   miss = c("train", "test", "both"),
   congenial = c(TRUE, FALSE),
-  mar_type = c("X and Y",  "Only X")
+  mar_type = c("X and Y",  "Only X") #c("X and Y",  "Only X")
 )
 
 exports <- ls()
@@ -100,4 +88,5 @@ out <- do.call(rbind, lapply(1:length(results), function(i) {
 }))
 
 # save results
-save(out, file = design$file)
+save(out, file = "Results/run_02_11_2026.Rdata")
+
