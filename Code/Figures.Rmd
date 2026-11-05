@@ -32,12 +32,12 @@ out <- out %>%
          miss = factor(miss, levels = c("Dev", "Depl", "Both"))) 
 ```
 
-Main results:
+Main results: coverage (top) and MSE of the point predictions (bottom):
 ```{r}
 # main restults
 pd <- position_dodge(width = 0.4)
 
-out |>
+p_main_cov <- out |>
   subset(R2 == 0.5 & m == 50 & rho == 0.5 & patmiss == "upper.tri" & propmiss == 0.7 & mar_type == "Only X" ) |>
   group_by(sim, Ntrain, Ntest, rho, congenial, m, miss) |>
   summarise(across(c(total_single, total_multiple), mean)) |>
@@ -56,11 +56,37 @@ out |>
   geom_hline(aes(yintercept = 0.95), linetype = "dashed", color = "grey") +
   facet_wrap(~Ntrain, ncol = 3) +
   theme_paper +
-  labs(color = "Imputation method", y = "Coverage", x = "Place of missing values") +
+  labs(color = "Imputation method", y = "Coverage", x = NULL) +
   theme(legend.position = "bottom") +
   scale_color_viridis_d()
 
-ggsave("Figures/main.png", height = 6, width = 12, dpi = 600)
+# MSE of the point predictions, same selection as the coverage
+p_main_mse <- out |>
+  subset(R2 == 0.5 & m == 50 & rho == 0.5 & patmiss == "upper.tri" & propmiss == 0.7 & mar_type == "Only X" ) |>
+  group_by(sim, Ntrain, Ntest, rho, congenial, m, miss) |>
+  summarise(across(c(total_bias_single, total_bias_multiple), mean)) |>
+  tidyr::pivot_longer(cols = c("total_bias_single", "total_bias_multiple"), names_to = "method", values_to = "mse") |>
+  mutate(method = ifelse(method == "total_bias_single", "Single", "Multiple")) |>
+  group_by(method, Ntrain, congenial, miss) |>
+  summarise(
+    mse_avr = mean(mse),
+    mse_lb = quantile(mse, 0.025),
+    mse_ub = quantile(mse, 0.975)
+  ) |>
+  subset((method == "Multiple" & congenial == TRUE) | (method == "Single" & congenial == FALSE)) |>
+  ggplot(aes(x = miss, y = mse_avr, color = method)) +
+  geom_point(position = pd, size = 2) +
+  geom_errorbar(aes(ymin = mse_lb, ymax = mse_ub), width = 0.25, position = pd) +
+  facet_wrap(~Ntrain, ncol = 3) +
+  theme_paper +
+  labs(color = "Imputation method", y = "MSE (deployment)", x = "Place of missing values") +
+  theme(legend.position = "bottom") +
+  scale_color_viridis_d()
+
+p_main_cov / p_main_mse + plot_layout(guides = "collect") +
+  plot_annotation(theme = theme(legend.position = "bottom"))
+
+ggsave("Figures/main.png", height = 8.5, width = 12, dpi = 600)
 ```
 
 Main results by the number of missing values:
@@ -96,7 +122,7 @@ out |>
     legend.position = "bottom"
   )
 
-ggsave("Figures/main_2.png", height = 8, width = 12, dpi = 600)
+ggsave("Figures/main_2.png", height = 6.5, width = 12, dpi = 600)
 
 # PI intetval width by missing value
 out |>
@@ -127,7 +153,7 @@ out |>
     legend.position = "bottom"
   )
   
-ggsave("Figures/main_3.png", height = 8, width = 12, dpi = 600)
+ggsave("Figures/main_3.png", height = 6.5, width = 12, dpi = 600)
 ```
 
 ```{r}
@@ -154,7 +180,7 @@ helper = out |>
 ```{r}
 # Congenial vs non congeniaal
 out |>
-  subset(R2 == 0.5 & m == 50 & rho == 0.5 & patmiss == "upper.tri" & mar_type == "Only X" ) |>
+  subset(R2 == 0.5 & m == 50 & rho == 0.5 & patmiss == "upper.tri" & propmiss == 0.7 & mar_type == "Only X" ) |>
   group_by(sim, Ntrain, Ntest, rho, propmiss, m, miss, congenial) |>
   summarise(across(c(total_single, total_multiple), mean)) |>
   tidyr::pivot_longer(cols = c("total_single", "total_multiple"), names_to = "method", values_to = "cov") |>
@@ -172,7 +198,7 @@ out |>
   geom_hline(aes(yintercept = 0.95), linetype = "dashed", color = "grey") +
   facet_wrap(congenial~Ntrain) +
   theme_paper +
-  labs(fill = "Imputation method", y = "Coverage", x = "Place of missing values") +
+  labs(color = "Imputation method", y = "Coverage", x = "Place of missing values") +
   theme(legend.position="bottom") +
   scale_color_viridis_d() 
 
@@ -185,9 +211,9 @@ ggsave("Figures/app_cong.png", height = 8, width = 12, dpi = 600)
 out |>
   subset(R2 == 0.5 & m == 50 & rho == 0.5 & patmiss == "upper.tri" & propmiss == 0.7 & mar_type == "Only X" ) |>
   group_by(sim, Ntrain, Ntest, rho, congenial, m, miss) |>
-  summarise(across(c(bias_single, bias_multiple), mean)) |>
-  tidyr::pivot_longer(cols = c("bias_single", "bias_multiple"), names_to = "method", values_to = "cov") |>
-  mutate(method = ifelse(method == "bias_single", "Single", "Multiple")) |>
+  summarise(across(c(total_bias_single, total_bias_multiple), mean)) |>
+  tidyr::pivot_longer(cols = c("total_bias_single", "total_bias_multiple"), names_to = "method", values_to = "cov") |>
+  mutate(method = ifelse(method == "total_bias_single", "Single", "Multiple")) |>
   group_by(method, Ntrain, congenial, miss) |>
   summarise(
     cov_avr = mean(as.numeric(cov)),
@@ -200,7 +226,7 @@ out |>
   geom_errorbar(aes(ymin = cov_lb, ymax = cov_ub), width = 0.25, position = pd) +
   facet_wrap(~Ntrain, ncol = 3) +
   theme_paper +
-  labs(color = "Imputation method", y = "MSE (test set)", x = "Place of missing values") +
+  labs(color = "Imputation method", y = "MSE (deployment)", x = "Place of missing values") +
   theme(legend.position = "bottom") +
   scale_color_viridis_d()
 
@@ -215,7 +241,7 @@ out |>
   tidyr::pivot_longer(cols = c("single", "multiple"), names_to = "Method", values_to = "cov") |>
   group_by(missing_count, Method, R2, congenial, Ntrain) %>% 
   summarise(
-    cov_avr = median(as.numeric(cov)),
+    cov_avr = mean(as.numeric(cov)),
     cov_lb = quantile(as.numeric(cov), 0.025),
     cov_ub = quantile(as.numeric(cov), 0.975)
   ) |>
@@ -384,7 +410,7 @@ ggsave("Figures/app_cov_mse_numberimp.png", height = 8, width = 12, dpi = 600)
 ```{r}
 # MAR depending X and Y
 out |>
-  subset(R2 == 0.5 & m == 50 & rho == 0.5 & patmiss == "upper.tri" & mar_type == "X and Y" ) |>
+  subset(R2 == 0.5 & m == 50 & rho == 0.5 & patmiss == "upper.tri" & propmiss == 0.7 & mar_type == "X and Y" ) |>
   group_by(sim, Ntrain, Ntest, rho, propmiss, m, miss, congenial) |>
   summarise(across(c(total_single, total_multiple), mean)) |>
   tidyr::pivot_longer(cols = c("total_single", "total_multiple"), names_to = "Method", values_to = "cov") |>
@@ -392,7 +418,7 @@ out |>
          congenial = ifelse(congenial, "Congenial", "Non-congenial" )) |>
   group_by(Method, Ntrain, miss, congenial) |>
   summarise(
-    cov_avr = median(as.numeric(cov)),
+    cov_avr = mean(as.numeric(cov)),
     cov_lb = quantile(as.numeric(cov), 0.025),
     cov_ub = quantile(as.numeric(cov), 0.975)
   ) |>
@@ -402,7 +428,7 @@ out |>
   geom_hline(aes(yintercept = 0.95), linetype = "dashed", color = "grey") +
   facet_wrap(congenial~Ntrain) +
   theme_paper +
-  labs(fill = "Imputation method", y = "Coverage", x = "Place of missing values") +
+  labs(color = "Imputation method", y = "Coverage", x = "Place of missing values") +
   theme(legend.position="bottom") +
   scale_color_viridis_d() 
 
@@ -423,11 +449,12 @@ source("Bionom_code.R")              # gendat(), simbimodal(), pooling functions
 # two runs of sim_binom.R that differ only in how SI imputes the binary X2:
 # the most likely class (0/1) or the fitted probability P(X2 = 1 | X1).
 # `out`: one row per run; `out_miss`: one row per run and number of missing
-# values in the test case
+# values in the test case. Only the runs with 70% missing, as in the main
+# figures
 load_run <- function(file) {
   e <- new.env()
   load(file, envir = e)
-  list(out = e$out, out_miss = e$out_miss)
+  list(out = filter(e$out, propmiss == 0.7), out_miss = filter(e$out_miss, propmiss == 0.7))
 }
 runs <- list(class = load_run("Results/run_02_11_2026_binom.Rdata"),
              prob = load_run("Results/run_02_11_2026_binom_prob.Rdata"))
@@ -441,7 +468,7 @@ method_labels <- c(single = "Single",
 miss_labels <- c(train = "Dev", test = "Depl", both = "Both")
 n_missing_labels <- c("0" = "X2 observed", "1" = "X2 missing")
 ylabs <- c(coverage = "Coverage", piwidth = "Prediction interval width",
-           mse = "MSE (test set)")
+           mse = "MSE (deployment)")
 
 # viridis colours, fixed per method so that they are the same in all figures
 viridis3 <- viridisLite::viridis(3)
@@ -523,22 +550,25 @@ plot_main <- function(out, what = c("coverage", "piwidth", "mse"), R2_value = 0.
     theme_final
 }
 
-# coverage by a design variable (rows) and Ntrain (columns); m = 50 unless
-# the design variable is m; methods = NULL shows all imputation methods
-plot_by <- function(out, by, methods = NULL) {
-  dat <- to_long(out) %>% filter(metric == "coverage")
+# one metric by a design variable (rows) and Ntrain (columns); m = 50 unless
+# the design variable is m; methods = NULL shows all imputation methods; the
+# width gets its own y axis per row
+plot_by <- function(out, by, methods = NULL, what = c("coverage", "piwidth")) {
+  what <- match.arg(what)
+  dat <- to_long(out) %>% filter(metric == what)
   if (by != "m") dat <- filter(dat, m == 50)
   if (!is.null(methods)) dat <- filter(dat, method %in% methods)
   dat %>%
     group_by(across(all_of(c("Ntrain", "miss", "method", by)))) %>%
     summarise_q() %>%
     ggplot(aes(x = miss, y = avr, colour = method)) +
-    geom_hline(yintercept = 0.95, linetype = "dashed", colour = "grey") +
+    { if (what == "coverage") geom_hline(yintercept = 0.95, linetype = "dashed", colour = "grey") } +
     geom_point(position = pd, size = 2) +
     geom_errorbar(aes(ymin = lb, ymax = ub), width = 0.25, position = pd) +
-    facet_grid(reformulate("Ntrain", by), labeller = labeller(.rows = label_both)) +
+    facet_grid(reformulate("Ntrain", by), labeller = labeller(.rows = label_both),
+               scales = if (what == "piwidth") "free_y" else "fixed") +
     scale_colour_manual(values = method_cols) +
-    labs(colour = "Imputation method", y = "Coverage", x = "Place of missing values") +
+    labs(colour = "Imputation method", y = ylabs[[what]], x = "Place of missing values") +
     theme_final
 }
 
@@ -567,13 +597,92 @@ plot_miss <- function(out_miss, what = c("coverage", "piwidth", "mse"), R2_value
 }
 ```
 
-```{r class-main, fig.cap="Run class: coverage by place of the missing values and training sample size ($m = 50$, $R^2 = 0.9$, pooled over $\\rho$). Dashed line: nominal coverage of 0.95."}
-plot_main(runs$class$out, "coverage")
+```{r class-main, fig.height=4, fig.cap="Run class: coverage by place of the missing values, explained variance $R^2$ (rows, 0.2 and 0.8) and training sample size (columns) ($m = 50$, 70\\% missing, pooled over $\\rho$). Dashed line: nominal coverage of 0.95."}
+# main text: the lowest and highest R2 only
+plot_by(filter(runs$class$out, R2 != 0.5), "R2")
 
-ggsave("Figures/binom_main.png", width = 5.6, height = 3.5, dpi = 300)
+ggsave("Figures/binom_main.png", width = 8.1, height = 4, dpi = 300)
 ```
 
-```{r class-width, fig.cap="Run class: prediction interval width by place of the missing values and training sample size ($m = 50$, $R^2 = 0.9$, pooled over $\\rho$)."}
+```{r class-main-width, fig.height=6.5, fig.cap="Run class: prediction interval width by place of the missing values, explained variance $R^2$ (rows) and training sample size (columns) ($m = 50$, 70\\% missing, pooled over $\\rho$)."}
+plot_by(runs$class$out, "R2", what = "piwidth")
+
+ggsave("Figures/binom_main_width.png", width = 8.1, height = 6.5, dpi = 300)
+```
+
+```{r class-conditional, fig.height=6.5, fig.cap="Run class: conditional coverage, by whether X2 is missing in the test case, explained variance $R^2$ (rows) and place of the missing values (columns) ($m = 50$, 70\\% missing, pooled over $\\rho$ and the training sample size). With missing values in Dev only, X2 is observed in all test cases, so Dev is not shown. Dashed line: nominal coverage of 0.95."}
+to_long(runs$class$out_miss) %>%
+  filter(m == 50, metric == "coverage", miss != "Dev") %>%
+  group_by(R2, miss, n_missing, method) %>%
+  summarise_q() %>%
+  ggplot(aes(x = factor(n_missing), y = avr, colour = method)) +
+  geom_hline(yintercept = 0.95, linetype = "dashed", colour = "grey") +
+  geom_point(position = pd, size = 2) +
+  geom_errorbar(aes(ymin = lb, ymax = ub), width = 0.25, position = pd) +
+  facet_grid(R2 ~ miss, labeller = labeller(R2 = label_both)) +
+  scale_x_discrete(labels = n_missing_labels) +
+  scale_colour_manual(values = method_cols) +
+  labs(colour = "Imputation method", y = "Coverage", x = "X2 in the test case") +
+  theme_final
+
+ggsave("Figures/binom_conditional.png", width = 8.1, height = 6.5, dpi = 300)
+```
+
+```{r class-m-cov-mse, fig.height=6.5, fig.cap="Multiple imputation (mixture): coverage (top) and MSE (bottom) by place of the missing values, number of imputations $m$ (colours) and explained variance $R^2$ (70\\% missing, pooled over $\\rho$ and the training sample size)."}
+m_dat <- to_long(runs$class$out) %>%
+  filter(method == "Multiple (mixture)", metric %in% c("coverage", "mse")) %>%
+  group_by(R2, m, miss, metric) %>%
+  summarise_q()
+
+plot_m <- function(what) {
+  filter(m_dat, metric == what) %>%
+    ggplot(aes(x = miss, y = avr, colour = factor(m))) +
+    { if (what == "coverage") geom_hline(yintercept = 0.95, linetype = "dashed", colour = "grey") } +
+    geom_point(position = pd, size = 2) +
+    geom_errorbar(aes(ymin = lb, ymax = ub), width = 0.25, position = pd) +
+    facet_wrap(~R2, labeller = label_both, scales = if (what == "mse") "free_y" else "fixed") +
+    scale_colour_viridis_d(end = 0.8) +
+    labs(colour = "Number of imputations (m)", y = ylabs[[what]], x = "Place of missing values") +
+    theme_final
+}
+
+(plot_m("coverage") + labs(x = NULL)) / plot_m("mse") +
+  plot_layout(guides = "collect") +
+  plot_annotation(theme = theme(legend.position = "bottom"))
+
+ggsave("Figures/binom_m_cov_mse.png", width = 8.1, height = 6.5, dpi = 300)
+```
+
+```{r class-vs-prob, fig.height=6.5, fig.cap="Single imputation of the binary X2 with its most likely class (run class) or with its fitted probability (run prob): coverage (top) and MSE (bottom) by place of the missing values and explained variance $R^2$ ($m = 50$, 70\\% missing, pooled over $\\rho$ and the training sample size)."}
+# SI from both runs
+cmp <- bind_rows(class = to_long(runs$class$out), prob = to_long(runs$prob$out), .id = "run") %>%
+  filter(m == 50, metric %in% c("coverage", "mse"), method == "Single") %>%
+  mutate(method = factor(paste0("Single (", run, ")"), levels = c("Single (class)", "Single (prob)"))) %>%
+  group_by(R2, miss, method, metric) %>%
+  summarise_q()
+
+plot_cmp <- function(what) {
+  filter(cmp, metric == what) %>%
+    ggplot(aes(x = miss, y = avr, colour = method)) +
+    { if (what == "coverage") geom_hline(yintercept = 0.95, linetype = "dashed", colour = "grey") } +
+    geom_point(position = pd, size = 2) +
+    geom_errorbar(aes(ymin = lb, ymax = ub), width = 0.25, position = pd) +
+    facet_wrap(~R2, labeller = label_both, scales = if (what == "mse") "free_y" else "fixed") +
+    scale_colour_manual(values = method_cols,
+                        breaks = c("Single (class)", "Single (prob)"),
+                        labels = c("Single (most likely class)", "Single (fitted probability)")) +
+    labs(colour = "Imputation method", y = ylabs[[what]], x = "Place of missing values") +
+    theme_final
+}
+
+(plot_cmp("coverage") + labs(x = NULL)) / plot_cmp("mse") +
+  plot_layout(guides = "collect") +
+  plot_annotation(theme = theme(legend.position = "bottom"))
+
+ggsave("Figures/binom_class_vs_prob.png", width = 8.1, height = 6.5, dpi = 300)
+```
+
+```{r class-width, fig.cap="Run class: prediction interval width by place of the missing values and training sample size ($m = 50$, $R^2 = 0.8$, 70\\% missing, pooled over $\\rho$)."}
 plot_main(runs$class$out, "piwidth")
 ```
 
@@ -585,4 +694,36 @@ ggsave("Figures/binom_m.png", width = 8.1, height = 5, dpi = 300)
 ```{r class-by-r2, fig.height=5, fig.cap="Run class: coverage of the multiple imputation methods by explained variance $R^2$ ($m = 50$)."}
 plot_by(runs$class$out, "R2", methods = c("Multiple (mixture)", "Multiple (Rubin)"))
 ggsave("Figures/binom_R2.png", width = 8.1, height = 5, dpi = 300)
+```
+## Quantile regression
+
+```{r quantreg-masks, fig.width=14, fig.height=6.5, fig.cap="Quantile regression: coverage of single and multiple imputation ($m = 50$) by the missing predictors in the test case (no missing predictors first, then ranked by the coverage of single imputation). Mean over 20 replications, error bars: 95\\% confidence interval of the mean. Dashed line: nominal coverage of 0.95."}
+# results of quantile_regression.R: coverage and width per replication,
+# imputation method and missingness mask of the test case
+load("Results/quantreg_masks.Rdata")
+
+summary_masks <- mask_res %>%
+  group_by(method, mask) %>%
+  summarise(se = sd(coverage) / sqrt(n()), coverage = mean(coverage), .groups = "drop")
+
+# no missing predictors first, then the masks ranked by the coverage of single
+# imputation, highest first
+mask_order <- summary_masks %>% filter(method == "Single") %>% arrange(desc(coverage)) %>% pull(mask)
+mask_order <- c("none", setdiff(mask_order, "none"))
+dodge <- position_dodge(width = 0.6)
+
+summary_masks %>%
+  mutate(mask = factor(mask, mask_order),
+         method = factor(method, c("Single", "Multiple"))) %>%
+  ggplot(aes(x = mask, y = coverage, colour = method)) +
+  geom_hline(yintercept = 0.95, linetype = "dashed", colour = "grey40") +
+  geom_point(position = dodge, size = 2) +
+  geom_errorbar(aes(ymin = coverage - 1.96 * se, ymax = coverage + 1.96 * se), width = 0, position = dodge) +
+  scale_colour_manual(values = c(Single = viridisLite::viridis(2)[2], Multiple = viridisLite::viridis(2)[1])) +
+  labs(x = "Missing predictors in the test case", y = "Coverage", colour = "Imputation method") +
+  theme_paper +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5))
+
+ggsave("Figures/quantreg_masks.png", width = 14, height = 6.5, dpi = 300)
 ```
