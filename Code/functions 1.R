@@ -48,10 +48,38 @@ pool_mpi <- \(imp, model = NULL, alpha = 0.05) {
     bisection_mixture_interval(
       sapply(preds, \(x) x[,1]), 
       sapply(preds, \(x) sqrt(x[,2])), 
-      df = fits[[1]]$df.residual, 
+      df = fits[[1]]$df.residual,
       p = c(alpha/2, 1 - alpha/2)
     )
   )
+}
+
+# MI pooled with Rubin's rules (as pool_pi() in Bionom_code.R): per test
+# case, the m predictions and their predictive variances are pooled with
+# pool.scalar(), and the interval is a t interval with the Barnard-Rubin df
+pool_pi <- \(imp, model = NULL, alpha = 0.05) {
+  impdats <- mice::complete(imp, "all")
+  traindats <- lapply(impdats, \(dat) subset(dat, set == "train", select = -set))
+  testdats <- lapply(impdats, \(dat) subset(dat, set == "test", select = -c(set, Y)))
+
+  fits <- lapply(traindats, \(dat) lm(Y~., dat))
+
+  preds <- Map(predfunc, x = testdats, fit = fits)
+  len = length(impdats)
+
+  unlist(preds) |>
+    array(dim = c(nrow(testdats[[1]]), 2, len)) |>
+    apply(1, \(x) {
+      pooled <- mice::pool.scalar(Q = x[1,], U = x[2,],
+                                  n = nrow(traindats[[1]]),
+                                  k = nrow(traindats[[1]]) - fits[[1]]$df.residual)
+      if (is.na(pooled$b)) {
+        pooled$t <- pooled$ubar
+        pooled$df <- fits[[1]]$df.residual
+      }
+      pooled$qbar + c(0, -1, 1) * sqrt(pooled$t) * qt(1 - alpha/2, pooled$df)
+    }) |>
+    t()
 }
 
 gendat <- function(Ntrain, Ntest, P, rho, R2) {
@@ -203,6 +231,7 @@ sim <- function(Ntrain, Ntest = 1000, P = 5, rho = 0.5, R2 = 0.5,
     true = obs$test$Y,
     single_pi = pool_spi(imp1),
     multiple_pi = pool_mpi(impm),
+    multiple_rubin = pool_pi(impm),
     missing_count = missing_count
   )
 }
