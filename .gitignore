@@ -3,5 +3,7 @@
 .RData
 .Ruserdata
 
-# main simulation results (445 MB, too large for GitHub; shared upon request)
+# main simulation results (too large for GitHub; shared upon request)
 Code/Results/run_26_10_2026.Rdata
+Code/Results/run_02_11_2026.Rdata
+Code/Results/run_25_11_2026.Rdata
