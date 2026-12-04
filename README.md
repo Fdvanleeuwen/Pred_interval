@@ -1,9 +1,3 @@
-Hello visitor, 
-
-This is a private repo so you have to be Thom. 
-
-Welcome!
-
 # Prediction intervals with missing data
 
 Simulation code and results for the paper *Prediction interval with missing data: the overconfident side of single imputation*. Prediction intervals after single imputation (SI, `norm.predict`) and multiple imputation (MI) are compared when predictors are missing in the development data (**Dev**), the deployment data (**Depl**) or **Both**.
